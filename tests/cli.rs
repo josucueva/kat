@@ -117,7 +117,7 @@ fn kat_show_prints_resolved_element() {
         "version:     {}",
         &published.version_id.to_string()[..12]
     )));
-    assert!(out.contains("type:        kat.core/requirement"));
+    assert!(out.contains("type:        requirement"));
     assert!(out.contains("lifecycle:   active"));
     assert!(out.contains("title:       A requirement"));
 
@@ -255,7 +255,7 @@ fn phase1_acceptance_cli_flow_end_to_end() {
     // 8. kat show E1: requirement, active, title present.
     let (out, err, ok) = run_kat(root, &["show", &element_id.to_string()]);
     assert!(ok, "kat show failed: {err}");
-    assert!(out.contains("type:        kat.core/requirement"));
+    assert!(out.contains("type:        requirement"));
     assert!(out.contains("lifecycle:   active"));
     assert!(out.contains("title:       User authentication"));
 
@@ -1964,11 +1964,11 @@ fn phase7_acceptance_cli_flow_end_to_end() {
         "kat trace artifact failed: {art_trace_err}\n{art_trace_out}"
     );
     assert!(art_trace_out.contains(&format!("Trace origin for element {e_art}")));
-    assert!(art_trace_out.contains("type:        kat.core/artifact"));
+    assert!(art_trace_out.contains("type:        artifact"));
     assert!(art_trace_out.contains("title:       \"authx-core.jar\""));
-    assert!(art_trace_out.contains("kat.core/represents"));
-    assert!(art_trace_out.contains("kat.core/realizes"));
-    assert!(art_trace_out.contains("kat.core/motivates"));
+    assert!(art_trace_out.contains("represents"));
+    assert!(art_trace_out.contains("realizes"));
+    assert!(art_trace_out.contains("motivates"));
     assert!(art_trace_out.contains(e_intent));
 
     // 12. kat trace Validation V1
@@ -1978,9 +1978,9 @@ fn phase7_acceptance_cli_flow_end_to_end() {
         "kat trace validation failed: {val_trace_err}\n{val_trace_out}"
     );
     assert!(val_trace_out.contains(&format!("Trace origin for element {e_val}")));
-    assert!(val_trace_out.contains("type:        kat.core/validation"));
-    assert!(val_trace_out.contains("kat.core/validates"));
-    assert!(val_trace_out.contains("kat.core/motivates"));
+    assert!(val_trace_out.contains("type:        validation"));
+    assert!(val_trace_out.contains("validates"));
+    assert!(val_trace_out.contains("motivates"));
     assert!(val_trace_out.contains(e_intent));
 
     // 13. kat trace Intent I1 (origin root -> no origin paths)
@@ -2152,7 +2152,7 @@ fn phase8_acceptance_cli_flow_end_to_end() {
     // Verify Affected Artifacts
     assert!(impact_out.contains("Affected artifacts"));
     assert!(impact_out.contains(e_art));
-    assert!(impact_out.contains("via kat.core/represents (backward <-)"));
+    assert!(impact_out.contains("via represents (backward <-)"));
 
     // 16. Non-mutation verification
     let objects_before = std::fs::read_dir(root.join(".kat/objects"))
@@ -3486,7 +3486,7 @@ fn phase18_acceptance_cli_flow_end_to_end() {
     assert!(ok_tree, "kat trace failed: out={out_tree}, err={err_tree}");
     assert!(out_tree.contains(&format!("Trace origin for element {e_art}")));
     assert!(out_tree.contains("Origin tree"));
-    assert!(out_tree.contains("└── via kat.core/represents (forward ->)"));
+    assert!(out_tree.contains("└── via represents (forward ->)"));
     assert!(out_tree.contains("Implementation M1"));
 
     // 3. kat trace <artifact-id> --paths (explicit path list rendering)
@@ -3835,7 +3835,7 @@ fn phase21_acceptance_cli_flow_end_to_end() {
     assert!(out_det.contains("src/auth.js"));
     assert!(out_det.contains("semantic:    stale"));
     assert!(out_det.contains("ACCOUNTABILITY BASELINES (1)"));
-    assert!(out_det.contains("kat.core/represents"));
+    assert!(out_det.contains("represents"));
     assert!(out_det.contains("[STALE]"));
 
     // 7. Compact stale list: kat artifacts --stale --compact

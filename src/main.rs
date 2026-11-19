@@ -2319,7 +2319,7 @@ fn print_show_element_view(view: &kat::repository::query::ElementView) {
     println!();
     println!("Identity");
     println!("  version:     {}", short_object_id(&view.version_id));
-    println!("  type:        {}", view.element.type_id);
+    println!("  type:        {}", short_type(&view.element.type_id));
     println!(
         "  lifecycle:   {}",
         format_lifecycle(view.element.lifecycle)
@@ -2792,7 +2792,7 @@ fn print_trace_result_compact(repository: &Repository, result: &TraceResult) {
 fn print_trace_result_tree(repository: &Repository, result: &TraceResult) {
     println!("Trace origin for element {}", result.root_element_id);
     if let Ok(view) = show_element(repository, result.root_element_id) {
-        println!("  type:        {}", view.element.type_id);
+        println!("  type:        {}", short_type(&view.element.type_id));
         println!(
             "  lifecycle:   {}",
             format_lifecycle(view.element.lifecycle)
@@ -2846,7 +2846,7 @@ fn print_tree_node(
 
         println!(
             "  {prefix}{branch}via {} ({dir_str})",
-            child.relationship_type_id
+            short_type(&child.relationship_type_id)
         );
         let node_label = format_node_label(repository, child.target.element_id);
         println!("  {next_prefix}└── {node_label}");
@@ -2873,7 +2873,11 @@ fn format_node_label(repository: &Repository, element_id: ElementId) -> String {
                 _ => None,
             })
             .unwrap_or_default();
-        format!("{} [{}]{title_suffix}", element_id, view.element.type_id)
+        format!(
+            "{} [{}]{title_suffix}",
+            element_id,
+            short_type(&view.element.type_id)
+        )
     } else {
         format!("{element_id}")
     }
@@ -2882,7 +2886,7 @@ fn format_node_label(repository: &Repository, element_id: ElementId) -> String {
 fn print_trace_result_paths(repository: &Repository, result: &TraceResult) {
     println!("Trace origin for element {}", result.root_element_id);
     if let Ok(view) = show_element(repository, result.root_element_id) {
-        println!("  type:        {}", view.element.type_id);
+        println!("  type:        {}", short_type(&view.element.type_id));
         println!(
             "  lifecycle:   {}",
             format_lifecycle(view.element.lifecycle)
@@ -2914,11 +2918,14 @@ fn print_trace_result_paths(repository: &Repository, result: &TraceResult) {
             println!("  Step {}", step_idx + 1);
             println!("    from:          {}", step.from_element_id);
             println!("    relationship:  {}", step.relationship_id);
-            println!("    type:          {}", step.relationship_type_id);
+            println!(
+                "    type:          {}",
+                short_type(&step.relationship_type_id)
+            );
             println!("    direction:     {dir_label}");
             print!("    to:            {}", step.to_element_id);
             if let Ok(target_view) = show_element(repository, step.to_element_id) {
-                print!(" [{}]", target_view.element.type_id);
+                print!(" [{}]", short_type(&target_view.element.type_id));
                 if let Some((_, PropertyValue::Text(title))) = target_view
                     .element
                     .properties
@@ -3025,7 +3032,7 @@ fn print_impact_result(repository: &Repository, result: &ImpactResult) {
         for id in &result.directly_changed {
             print!("  Element {id}");
             if let Ok(view) = show_element(repository, *id) {
-                print!(" [{}]", view.element.type_id);
+                print!(" [{}]", short_type(&view.element.type_id));
                 print_title_property(&view.element.properties);
             }
             println!();
@@ -3040,7 +3047,7 @@ fn print_impact_result(repository: &Repository, result: &ImpactResult) {
     } else {
         for elem in &result.semantically_affected {
             print!("  Element {}", elem.element_id);
-            print!(" [{}]", elem.type_id);
+            print!(" [{}]", short_type(&elem.type_id));
             if let Ok(view) = show_element(repository, elem.element_id) {
                 print_title_property(&view.element.properties);
             }
@@ -3055,7 +3062,7 @@ fn print_impact_result(repository: &Repository, result: &ImpactResult) {
                         "    path {}, step {}: via {} ({dir_label}) from {}",
                         path_idx + 1,
                         step_idx + 1,
-                        step.relationship_type_id,
+                        short_type(&step.relationship_type_id),
                         step.from_element_id
                     );
                 }
@@ -3071,7 +3078,7 @@ fn print_impact_result(repository: &Repository, result: &ImpactResult) {
     } else {
         for elem in &result.affected_artifacts {
             print!("  Artifact {}", elem.element_id);
-            print!(" [{}]", elem.type_id);
+            print!(" [{}]", short_type(&elem.type_id));
             if let Ok(view) = show_element(repository, elem.element_id) {
                 print_title_property(&view.element.properties);
             }
@@ -3086,7 +3093,7 @@ fn print_impact_result(repository: &Repository, result: &ImpactResult) {
                         "    path {}, step {}: via {} ({dir_label}) from {}",
                         path_idx + 1,
                         step_idx + 1,
-                        step.relationship_type_id,
+                        short_type(&step.relationship_type_id),
                         step.from_element_id
                     );
                 }
@@ -3441,7 +3448,9 @@ fn print_coverage_report(report: &ValidationReport) {
             let title_str = elem.title.as_deref().unwrap_or("-");
             println!(
                 "{:<24} {:<38} {:<30}",
-                elem.type_id, elem.element_id, title_str
+                short_type(&elem.type_id),
+                elem.element_id,
+                title_str
             );
         }
     }
@@ -3564,7 +3573,7 @@ fn print_artifact_accountability_detail(report: &ArtifactAccountabilityReport, q
     for a in &report.artifacts {
         println!("ARTIFACT ACCOUNTABILITY DETAIL");
         println!("  artifact_id: {}", a.artifact_element_id);
-        println!("  type_id:     {}", a.artifact_type_id);
+        println!("  type_id:     {}", short_type(&a.artifact_type_id));
         if let Some(ref title) = a.title {
             println!("  title:       \"{title}\"");
         }
@@ -3583,7 +3592,7 @@ fn print_artifact_accountability_detail(report: &ArtifactAccountabilityReport, q
         } else {
             for b in &a.baselines {
                 let stale_indicator = if b.is_stale { " [STALE]" } else { " [CURRENT]" };
-                println!("  Relationship: {}", b.relationship_type);
+                println!("  Relationship: {}", short_type(&b.relationship_type));
                 println!(
                     "    Upstream Target: {} ({})",
                     b.upstream_element_id, b.upstream_type_id
@@ -5263,6 +5272,11 @@ fn run_switch(target: String, json: bool) -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+
+/// Display form of a type ID: drops the namespace (`kat.core/requirement` -> `requirement`).
+fn short_type(type_id: &str) -> &str {
+    type_id.rsplit('/').next().unwrap_or(type_id)
 }
 
 #[cfg(test)]
