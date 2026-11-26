@@ -630,7 +630,7 @@ _kat() {
             return 0
             ;;
         kat__subcmd__commit)
-            opts="-h --json --help"
+            opts="-h --record --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0

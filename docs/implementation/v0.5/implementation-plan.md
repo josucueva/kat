@@ -34,6 +34,7 @@ Phases 10 and 11 are frozen. Phase 12's transport, Hub, authenticated remote wor
 | Phase 13 | `c603b37` | Complete locally. `kat init` and explicit `kat migrate` share root-revision bootstrap; migration preserves existing canonical objects, verifies semantic closure and Git snapshot protection, and writes format 2 last. Migration and CLI tests plus the full workspace gate pass. Deployment acceptance and Phase 14 workflows remain separate. |
 | Phase 14.1 | `cfd7302` | `kat record [PATH ...]` creates complete semantic-only, physical-only, and combined revisions, advances only workspace base, verifies closure before authority movement, and recovers failed recording. Six focused record tests and SYS-01 pass; the full workspace suite, formatting, Clippy, and generated assets are clean. |
 | Phase 14.2 | `8506bba` | `kat clone <REMOTE> <REFERENCE> <DESTINATION>` creates a verified same-identity workspace from a configured remote. Clone acceptance and SYS-03 pass. SYS-02 reaches clean reconciliation, then push fails closed with `PUSH_WORKSPACE_STATE_MISMATCH`; the remote reference and workspace remain unchanged. |
+| Phase 14.3 | `PENDING` | Authoring workflow fixes from dogfooding a real project: `kat check` evaluates the open draft (mechanical and graph quality) and reports its scope; `kat commit --record` commits then records; closed stdout pipes exit 141 instead of panicking. Known gap: commits rejected for validation violations report `EmptyDraftCommit`. Full gate: 698 tests, build, fmt, Clippy, and generated assets clean. |
 
 ## 1. Objective
 
@@ -823,6 +824,7 @@ Validate KAT v0.5 as a complete user-facing software repository across semantic 
 - [x] Implement `kat clone` to establish a same-`RepositoryId` developer repository through the configured remote workflow.
 - [x] Execute SYS-01 through separate CLI processes with persistent-state assertions.
 - [x] Execute SYS-03 through separate CLI clones, independent semantic and physical conflicts, explicit resolutions, finalization, and publication.
+- [x] Step 14.3: make `kat check` cover the open draft, add `kat commit --record`, and exit cleanly on closed output pipes.
 - [ ] Resolve the finalized non-conflicting merge authority contract, then pass SYS-02 and execute SYS-04..SYS-05.
 ### Tests
 - SYS-01 Build and reopen a software repository; cover UC-001..UC-008.

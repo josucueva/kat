@@ -1,13 +1,18 @@
 //! Advisory Graph Quality Diagnostics (GQ-01 to GQ-04) and Aggregated Check Porcelain.
 
+use crate::domain::element::KnowledgeElementVersion;
 use crate::domain::identity::ElementId;
 use crate::domain::property::PropertyValue;
+use crate::domain::relationship::RelationshipVersion;
+use crate::domain::state::SemanticState;
+use crate::encoding::object::{CanonicalPayload, ObjectKind};
+use crate::repository::object_store::ObjectStore;
 use crate::repository::open::Repository;
 use crate::repository::query::{
-    ArtifactAccountabilityReport, QueryError, analyze_artifact_accountability, list_elements,
-    show_element,
+    ArtifactAccountabilityReport, QueryError, analyze_artifact_accountability, load_typed,
 };
-use crate::repository::validation::repository::{ValidationReport, validate_repository};
+use crate::repository::session::{DraftSessionState, read_draft_session};
+use crate::repository::validation::repository::{ValidationReport, validate_repository_state};
 
 /// Severity level for graph quality diagnostic findings.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -47,6 +52,8 @@ pub struct GraphQualityReport {
 pub struct CheckReport {
     /// True if 0 mechanical invariant or ontology violations exist.
     pub repository_clean: bool,
+    /// Staged operation count when the open draft was checked; `None` means accepted state.
+    pub draft_staged_operations: Option<usize>,
     /// Mechanical validation report (mechanical consistency).
     pub mechanical_validation: ValidationReport,
     /// Advisory graph quality findings report.
@@ -66,22 +73,65 @@ fn element_title(ev: &crate::domain::element::KnowledgeElementVersion) -> &str {
     "<untitled>"
 }
 
-/// Runs advisory graph quality rule checks against the accepted repository state.
-pub fn analyze_graph_quality(repository: &Repository) -> Result<GraphQualityReport, QueryError> {
-    let elements = list_elements(repository, Default::default())?;
+/// Runs advisory graph quality rule checks against `state`, overlaying staged
+/// draft versions that are not yet in the object store.
+pub fn analyze_graph_quality(
+    store: &ObjectStore,
+    state: &SemanticState,
+    staged_elements: &[KnowledgeElementVersion],
+    staged_relationships: &[RelationshipVersion],
+) -> Result<GraphQualityReport, QueryError> {
+    let mut relationships = Vec::with_capacity(state.relationships.len());
+    for entry in &state.relationships {
+        match staged_relationships
+            .iter()
+            .find(|r| r.relationship_id == entry.relationship_id)
+        {
+            Some(staged) => relationships.push(staged.clone()),
+            None => {
+                match load_typed(store, entry.version, ObjectKind::RelationshipVersion)?.payload {
+                    CanonicalPayload::RelationshipVersion(rel) => relationships.push(rel),
+                    _ => unreachable!("kind verified by load_typed"),
+                }
+            }
+        }
+    }
+
     let mut findings = Vec::new();
 
-    for elem_summary in &elements {
-        let view = show_element(repository, elem_summary.element_id)?;
-        let total_rels = view.relationships.incoming.len() + view.relationships.outgoing.len();
-        let title = element_title(&view.element).to_string();
+    for entry in &state.elements {
+        let element = match staged_elements
+            .iter()
+            .find(|e| e.element_id == entry.element_id)
+        {
+            Some(staged) => staged.clone(),
+            None => match load_typed(store, entry.version, ObjectKind::KnowledgeElementVersion)?
+                .payload
+            {
+                CanonicalPayload::KnowledgeElementVersion(element) => element,
+                _ => unreachable!("kind verified by load_typed"),
+            },
+        };
+        let element_id = entry.element_id;
+        let incoming: Vec<&str> = relationships
+            .iter()
+            .filter(|r| r.target_element_id == element_id)
+            .map(|r| r.relationship_type.as_str())
+            .collect();
+        let outgoing: Vec<&str> = relationships
+            .iter()
+            .filter(|r| r.source_element_id == element_id)
+            .map(|r| r.relationship_type.as_str())
+            .collect();
+        let total_rels = incoming.len() + outgoing.len();
+        let title = element_title(&element).to_string();
 
         // GQ-01: Isolated Unlinked Element
         if total_rels == 0 {
             findings.push(GraphQualityFinding {
                 rule_id: "GQ-01".to_string(),
                 severity: QualitySeverity::Advisory,
-                target_element_id: Some(elem_summary.element_id),
+                target_element_id: Some(element_id),
                 target_title: Some(title.clone()),
                 message: "has no incoming or outgoing relationships".to_string(),
                 details: vec!["Consider linking this element to upstream requirements or downstream realizations".to_string()],
@@ -89,22 +139,21 @@ pub fn analyze_graph_quality(repository: &Repository) -> Result<GraphQualityRepo
         }
 
         // GQ-02: Requirement Lacks Realization Path
-        let type_id = view.element.type_id.as_str();
+        let type_id = element.type_id.as_str();
         if type_id == "kat.core/requirement"
             || type_id == "kat.core/user-story"
             || type_id == "kat.core/use-case"
             || type_id == "kat.core/goal"
             || type_id == "requirement"
         {
-            let has_realization = view.relationships.incoming.iter().any(|rel| {
-                rel.relationship_type_id == "kat.core/realizes"
-                    || rel.relationship_type_id == "realizes"
-            });
+            let has_realization = incoming
+                .iter()
+                .any(|rel| *rel == "kat.core/realizes" || *rel == "realizes");
             if !has_realization {
                 findings.push(GraphQualityFinding {
                     rule_id: "GQ-02".to_string(),
                     severity: QualitySeverity::Advisory,
-                    target_element_id: Some(elem_summary.element_id),
+                    target_element_id: Some(element_id),
                     target_title: Some(title.clone()),
                     message: "has no active incoming realization path via kat.core/realizes".to_string(),
                     details: vec!["Link an implementation element to this requirement using 'kat link --type kat.core/realizes'".to_string()],
@@ -119,15 +168,14 @@ pub fn analyze_graph_quality(repository: &Repository) -> Result<GraphQualityRepo
             || type_id == "kat.core/module"
             || type_id == "implementation"
         {
-            let has_artifact_route = view.relationships.incoming.iter().any(|rel| {
-                rel.relationship_type_id == "kat.core/represents"
-                    || rel.relationship_type_id == "represents"
-            });
+            let has_artifact_route = incoming
+                .iter()
+                .any(|rel| *rel == "kat.core/represents" || *rel == "represents");
             if !has_artifact_route {
                 findings.push(GraphQualityFinding {
                     rule_id: "GQ-03".to_string(),
                     severity: QualitySeverity::Advisory,
-                    target_element_id: Some(elem_summary.element_id),
+                    target_element_id: Some(element_id),
                     target_title: Some(title.clone()),
                     message: "no modeled Artifact representation route".to_string(),
                     details: vec!["Link an artifact element to this implementation using 'kat link --type kat.core/represents'".to_string()],
@@ -142,17 +190,17 @@ pub fn analyze_graph_quality(repository: &Repository) -> Result<GraphQualityRepo
             || type_id == "kat.core/model"
             || type_id == "design-decision"
         {
-            let has_consequence = view.relationships.outgoing.iter().any(|rel| {
-                rel.relationship_type_id == "kat.core/addresses"
-                    || rel.relationship_type_id == "addresses"
-                    || rel.relationship_type_id == "kat.core/guides"
-                    || rel.relationship_type_id == "guides"
+            let has_consequence = outgoing.iter().any(|rel| {
+                matches!(
+                    *rel,
+                    "kat.core/addresses" | "addresses" | "kat.core/guides" | "guides"
+                )
             });
             if !has_consequence {
                 findings.push(GraphQualityFinding {
                     rule_id: "GQ-04".to_string(),
                     severity: QualitySeverity::Advisory,
-                    target_element_id: Some(elem_summary.element_id),
+                    target_element_id: Some(element_id),
                     target_title: Some(title.clone()),
                     message: "no consequence route through addresses or guides".to_string(),
                     details: vec![
@@ -174,13 +222,38 @@ pub fn run_check(
     repository: &Repository,
     context: Option<crate::repository::query::AccountabilityContext>,
 ) -> Result<CheckReport, QueryError> {
-    let mechanical_validation = validate_repository(repository)?;
+    let store = repository.object_store();
+    // An open draft is what `kat commit` would publish, so check that candidate.
+    let draft = read_draft_session(repository.root_dir())
+        .ok()
+        .filter(|session| session.status == DraftSessionState::Open);
+    let accepted_state;
+    let (state, staged_elements, staged_relationships) = match &draft {
+        Some(session) => (
+            &session.working_state,
+            session.staged_element_versions.as_slice(),
+            session.staged_relationship_versions.as_slice(),
+        ),
+        None => {
+            let accepted = repository.ref_store().read_accepted()?;
+            accepted_state =
+                match load_typed(store, accepted.state, ObjectKind::SemanticState)?.payload {
+                    CanonicalPayload::SemanticState(state) => state,
+                    _ => unreachable!("kind verified by load_typed"),
+                };
+            (&accepted_state, &[][..], &[][..])
+        }
+    };
+
+    let mechanical_validation =
+        validate_repository_state(store, state, staged_elements, staged_relationships)?;
     let repository_clean = mechanical_validation.violations.is_empty();
-    let graph_quality = analyze_graph_quality(repository)?;
+    let graph_quality = analyze_graph_quality(store, state, staged_elements, staged_relationships)?;
     let artifact_accountability = analyze_artifact_accountability(repository, context).ok();
 
     Ok(CheckReport {
         repository_clean,
+        draft_staged_operations: draft.as_ref().map(|session| session.operations.len()),
         mechanical_validation,
         graph_quality,
         artifact_accountability,

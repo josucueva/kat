@@ -113,6 +113,7 @@ complete -c kat -n "__fish_kat_using_subcommand author" -s h -l help -d 'Print h
 complete -c kat -n "__fish_kat_using_subcommand check" -l json -d 'Output structured machine JSON envelope'
 complete -c kat -n "__fish_kat_using_subcommand check" -l compact -d 'Display compact single-line summary'
 complete -c kat -n "__fish_kat_using_subcommand check" -s h -l help -d 'Print help (see more with \'--help\')'
+complete -c kat -n "__fish_kat_using_subcommand commit" -l record -d 'Also record the result as a complete revision, exactly like `kat record`'
 complete -c kat -n "__fish_kat_using_subcommand commit" -l json -d 'Output structured machine JSON envelope'
 complete -c kat -n "__fish_kat_using_subcommand commit" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c kat -n "__fish_kat_using_subcommand record" -l json -d 'Output structured machine JSON envelope'

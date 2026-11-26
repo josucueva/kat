@@ -213,6 +213,7 @@ _arguments "${_arguments_options[@]}" : \
 ;;
 (commit)
 _arguments "${_arguments_options[@]}" : \
+'(--json)--record[Also record the result as a complete revision, exactly like \`kat record\`]' \
 '--json[Output structured machine JSON envelope]' \
 '-h[Print help (see more with '\''--help'\'')]' \
 '--help[Print help (see more with '\''--help'\'')]' \

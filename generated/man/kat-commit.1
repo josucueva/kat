@@ -4,7 +4,7 @@
 .SH NAME
 commit \- Publish the current draft Change
 .SH SYNOPSIS
-\fBcommit\fR [\fB\-\-json\fR] [\fB\-h\fR|\fB\-\-help\fR] 
+\fBcommit\fR [\fB\-\-record\fR] [\fB\-\-json\fR] [\fB\-h\fR|\fB\-\-help\fR] 
 .SH DESCRIPTION
 Publish the current draft Change
 .PP
@@ -16,6 +16,9 @@ Machine JSON supported: \-\-json flag.
 \fB\-h\fR, \fB\-\-help\fR
 Print help (see a summary with \*(Aq\-h\*(Aq)
 .SH "EVERYDAY WORKFLOW"
+.TP
+\fB\-\-record\fR
+Also record the result as a complete revision, exactly like `kat record`
 .TP
 \fB\-\-json\fR
 Output structured machine JSON envelope

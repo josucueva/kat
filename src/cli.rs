@@ -347,6 +347,10 @@ pub enum Command {
     /// Machine JSON supported: --json flag.
     #[command(next_help_heading = "Everyday Workflow")]
     Commit {
+        /// Also record the result as a complete revision, exactly like `kat record`
+        #[arg(long, conflicts_with = "json")]
+        record: bool,
+
         /// Output structured machine JSON envelope
         #[arg(long)]
         json: bool,

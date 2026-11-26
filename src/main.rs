@@ -51,6 +51,20 @@ use kat::repository::query::{
 };
 
 fn main() -> ExitCode {
+    // `kat show ... | head` closes stdout early; exit like a SIGPIPE'd tool instead of panicking.
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        let message = info
+            .payload()
+            .downcast_ref::<String>()
+            .map(String::as_str)
+            .unwrap_or_default();
+        if message.starts_with("failed printing to std") && message.contains("Broken pipe") {
+            std::process::exit(141);
+        }
+        default_hook(info);
+    }));
+
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,
         Err(error) => {
@@ -117,7 +131,14 @@ fn main() -> ExitCode {
             json,
         } => run_author(claims_file, example, json),
         Command::Check { compact, json } => run_check(compact, json),
-        Command::Commit { json } => run_commit(json),
+        Command::Commit { record, json } => {
+            let code = run_commit(json);
+            if record && code == ExitCode::SUCCESS {
+                run_record(Vec::new(), json)
+            } else {
+                code
+            }
+        }
         Command::Record { paths, json } => run_record(paths, json),
         Command::Abort { json } => run_abort(json),
         Command::List {
@@ -4071,6 +4092,10 @@ fn print_human_check_report(report: &kat::repository::validation::graph_quality:
 
     println!("KAT Repository Check");
     println!("  clean: {clean_str}");
+    match report.draft_staged_operations {
+        Some(count) => println!("  scope: open draft ({count} staged operations)"),
+        None => println!("  scope: accepted state"),
+    }
     println!();
 
     // 1. MECHANICAL CONSISTENCY

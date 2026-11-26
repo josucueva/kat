@@ -518,3 +518,51 @@ fn recorded_revisions_keep_their_own_artifact_accountability_history() {
     assert_eq!(report_at(stale_id), SemanticAccountability::Stale);
     assert_eq!(report_at(accounted_id), SemanticAccountability::Current);
 }
+
+#[test]
+fn check_covers_open_draft_and_commit_record_publishes_revision() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    success(root, &["init"]);
+    let claims = root.join("claims.json");
+    fs::write(
+        &claims,
+        r#"[{"kind":"create_element","type_id":"kat.core/requirement","title":"Draft only requirement","handle":"@r"}]"#,
+    )
+    .unwrap();
+    let authored = success(root, &["author", claims.to_str().unwrap()]);
+    let element_id = authored
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("@r"))
+        .and_then(|rest| rest.split("->").nth(1))
+        .unwrap()
+        .trim()
+        .to_owned();
+
+    let draft_check = success(root, &["check"]);
+    assert!(draft_check.contains("scope: open draft (1 staged operations)"));
+    assert!(draft_check.contains("Draft only requirement"));
+    let json: serde_json::Value =
+        serde_json::from_str(&success(root, &["check", "--json"])).unwrap();
+    assert_eq!(json["data"]["draft_staged_operations"], 1);
+
+    failure(root, &["commit", "--record", "--json"]);
+    let committed = success(root, &["commit", "--record"]);
+    assert!(committed.contains("committed change transaction"));
+    assert!(committed.contains("recorded repository revision"));
+    assert!(!success(root, &["status"]).contains("unrecorded"));
+    assert!(success(root, &["check"]).contains("scope: accepted state"));
+
+    // A reader that closes the pipe early must not make kat panic.
+    let mut child = Command::new(env!("CARGO_BIN_EXE_kat"))
+        .args(["show", &element_id])
+        .current_dir(root)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(child.stdout.take());
+    let output = child.wait_with_output().unwrap();
+    assert!(matches!(output.status.code(), Some(0 | 141)));
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("panicked"));
+}
