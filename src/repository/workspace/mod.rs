@@ -123,8 +123,18 @@ pub fn workspace_status(
 
     // Check semantic modification
     let mut semantic = SemanticWorkspaceState::Clean;
+    let draft = read_draft_session(repo_root);
+    if let Err(error) = &draft
+        && !matches!(
+            error,
+            crate::repository::session::DraftSessionError::NotFound
+        )
+    {
+        semantic =
+            SemanticWorkspaceState::BaseMismatch(format!("draft session unreadable: {error}"));
+    }
     #[allow(clippy::collapsible_if)]
-    if let Ok(session) = read_draft_session(repo_root) {
+    if let Ok(session) = draft {
         if session.status == DraftSessionState::Open {
             if session.base_state_id != revision.semantic_state.as_object_id() {
                 semantic = SemanticWorkspaceState::BaseMismatch(format!(

@@ -313,7 +313,7 @@ fn format_draft_session_json(session: &DraftSession) -> Result<String, DraftSess
     })?;
 
     let desc_str = match &session.description {
-        Some(d) => format!("\"{}\"", escape_json_string(d)),
+        Some(d) => json_string(d)?,
         None => "null".to_string(),
     };
 
@@ -328,7 +328,7 @@ fn format_draft_session_json(session: &DraftSession) -> Result<String, DraftSess
          \"status\": \"{}\",\n  \
          \"base_state_id\": \"{}\",\n  \
          \"base_change_id\": {},\n  \
-         \"created_at\": \"{}\",\n  \
+         \"created_at\": {},\n  \
          \"description\": {},\n  \
          \"operations\": [\n    {}\n  ],\n  \
          \"staged_element_versions\": [\n    {}\n  ],\n  \
@@ -340,7 +340,7 @@ fn format_draft_session_json(session: &DraftSession) -> Result<String, DraftSess
         session.status.as_str(),
         session.base_state_id,
         base_change_str,
-        escape_json_string(&session.created_at),
+        json_string(&session.created_at)?,
         desc_str,
         ops_hex.join(",\n    "),
         elem_versions_hex.join(",\n    "),
@@ -351,23 +351,60 @@ fn format_draft_session_json(session: &DraftSession) -> Result<String, DraftSess
 }
 
 fn parse_draft_session_json(json: &str) -> Result<DraftSession, DraftSessionError> {
-    let schema_version = extract_json_int(json, "schema_version")?;
+    let doc: serde_json::Value = serde_json::from_str(json)
+        .map_err(|e| DraftSessionError::Invalid(format!("malformed JSON: {e}")))?;
+    let field = |key: &str| {
+        doc.get(key)
+            .ok_or_else(|| DraftSessionError::Invalid(format!("missing key '{key}'")))
+    };
+    let string = |key: &str| -> Result<String, DraftSessionError> {
+        field(key)?
+            .as_str()
+            .map(str::to_owned)
+            .ok_or_else(|| DraftSessionError::Invalid(format!("key '{key}' must be a string")))
+    };
+    let nullable_string = |key: &str| -> Result<Option<String>, DraftSessionError> {
+        match field(key)? {
+            serde_json::Value::Null => Ok(None),
+            serde_json::Value::String(s) => Ok(Some(s.clone())),
+            _ => Err(DraftSessionError::Invalid(format!(
+                "key '{key}' must be string or null"
+            ))),
+        }
+    };
+    let string_array = |key: &str| -> Result<Vec<String>, DraftSessionError> {
+        field(key)?
+            .as_array()
+            .and_then(|items| {
+                items
+                    .iter()
+                    .map(|item| item.as_str().map(str::to_owned))
+                    .collect()
+            })
+            .ok_or_else(|| {
+                DraftSessionError::Invalid(format!("key '{key}' must be an array of strings"))
+            })
+    };
+
+    let schema_version = field("schema_version")?.as_u64().ok_or_else(|| {
+        DraftSessionError::Invalid("invalid integer for 'schema_version'".to_string())
+    })?;
     if schema_version != 1 && schema_version != 2 {
         return Err(DraftSessionError::Invalid(format!(
             "unsupported schema_version: {schema_version}"
         )));
     }
 
-    let status_str = extract_json_string(json, "status")?;
+    let status_str = string("status")?;
     let status = DraftSessionState::from_str(&status_str)
         .ok_or_else(|| DraftSessionError::Invalid(format!("unsupported status: {status_str}")))?;
 
-    let base_state_str = extract_json_string(json, "base_state_id")?;
+    let base_state_str = string("base_state_id")?;
     let base_state_id = base_state_str
         .parse()
         .map_err(|_| DraftSessionError::Invalid("malformed base_state_id".to_string()))?;
 
-    let base_change_str = extract_json_nullable_string(json, "base_change_id")?;
+    let base_change_str = nullable_string("base_change_id")?;
     let base_change_id = match base_change_str {
         Some(s) => Some(
             s.parse()
@@ -376,10 +413,10 @@ fn parse_draft_session_json(json: &str) -> Result<DraftSession, DraftSessionErro
         None => None,
     };
 
-    let created_at = extract_json_string(json, "created_at")?;
-    let description = extract_json_nullable_string(json, "description")?;
+    let created_at = string("created_at")?;
+    let description = nullable_string("description")?;
 
-    let ops_hex = extract_json_string_array(json, "operations")?;
+    let ops_hex = string_array("operations")?;
     let mut operations = Vec::new();
     for op_h in ops_hex {
         let bytes = decode_hex(&op_h)
@@ -400,7 +437,7 @@ fn parse_draft_session_json(json: &str) -> Result<DraftSession, DraftSessionErro
         }
     }
 
-    let elem_hex = extract_json_string_array(json, "staged_element_versions")?;
+    let elem_hex = string_array("staged_element_versions")?;
     let mut staged_element_versions = Vec::new();
     for ev_h in elem_hex {
         let bytes = decode_hex(&ev_h)
@@ -418,7 +455,7 @@ fn parse_draft_session_json(json: &str) -> Result<DraftSession, DraftSessionErro
         }
     }
 
-    let rel_hex = extract_json_string_array(json, "staged_relationship_versions")?;
+    let rel_hex = string_array("staged_relationship_versions")?;
     let mut staged_relationship_versions = Vec::new();
     for rv_h in rel_hex {
         let bytes = decode_hex(&rv_h).map_err(|_| {
@@ -437,7 +474,7 @@ fn parse_draft_session_json(json: &str) -> Result<DraftSession, DraftSessionErro
         }
     }
 
-    let state_hex = extract_json_string(json, "working_state")?;
+    let state_hex = string("working_state")?;
     let state_bytes = decode_hex(&state_hex)
         .map_err(|_| DraftSessionError::Invalid("malformed working_state hex".to_string()))?;
     let canonical_state = decode_canonical(&state_bytes)
@@ -451,7 +488,12 @@ fn parse_draft_session_json(json: &str) -> Result<DraftSession, DraftSessionErro
         }
     };
 
-    let workflow_references = extract_json_workflow_references(json)?;
+    let workflow_references = match doc.get("workflow_references") {
+        None => Vec::new(),
+        Some(value) => serde_json::from_value(value.clone()).map_err(|e| {
+            DraftSessionError::Invalid(format!("failed to parse workflow_references: {e}"))
+        })?,
+    };
 
     Ok(DraftSession {
         schema_version: schema_version as u32,
@@ -468,113 +510,9 @@ fn parse_draft_session_json(json: &str) -> Result<DraftSession, DraftSessionErro
     })
 }
 
-fn extract_json_workflow_references(
-    json: &str,
-) -> Result<Vec<WorkflowReferenceBinding>, DraftSessionError> {
-    if let Some(pos) = json.find("\"workflow_references\":") {
-        let rest = json[pos + "\"workflow_references\":".len()..].trim_start();
-        if rest.starts_with('[') {
-            if let Some(end) = rest.find(']') {
-                let slice = &rest[..=end];
-                return serde_json::from_str::<Vec<WorkflowReferenceBinding>>(slice).map_err(|e| {
-                    DraftSessionError::Invalid(format!("failed to parse workflow_references: {e}"))
-                });
-            }
-        }
-    }
-    Ok(Vec::new())
-}
-
-fn escape_json_string(s: &str) -> String {
-    s.replace('\\', "\\\\")
-        .replace('"', "\\\"")
-        .replace('\n', "\\n")
-        .replace('\r', "\\r")
-        .replace('\t', "\\t")
-}
-
-fn extract_json_string(json: &str, key: &str) -> Result<String, DraftSessionError> {
-    let pattern = format!("\"{key}\":");
-    let pos = json
-        .find(&pattern)
-        .ok_or_else(|| DraftSessionError::Invalid(format!("missing key '{key}'")))?;
-    let rest = &json[pos + pattern.len()..].trim_start();
-    if !rest.starts_with('"') {
-        return Err(DraftSessionError::Invalid(format!(
-            "key '{key}' must be a string"
-        )));
-    }
-    let rest = &rest[1..];
-    let end = rest
-        .find('"')
-        .ok_or_else(|| DraftSessionError::Invalid(format!("unterminated string for '{key}'")))?;
-    Ok(rest[..end].to_string())
-}
-
-fn extract_json_nullable_string(
-    json: &str,
-    key: &str,
-) -> Result<Option<String>, DraftSessionError> {
-    let pattern = format!("\"{key}\":");
-    let pos = json
-        .find(&pattern)
-        .ok_or_else(|| DraftSessionError::Invalid(format!("missing key '{key}'")))?;
-    let rest = &json[pos + pattern.len()..].trim_start();
-    if rest.starts_with("null") {
-        Ok(None)
-    } else if let Some(rest) = rest.strip_prefix('"') {
-        let end = rest.find('"').ok_or_else(|| {
-            DraftSessionError::Invalid(format!("unterminated string for '{key}'"))
-        })?;
-        Ok(Some(rest[..end].to_string()))
-    } else {
-        Err(DraftSessionError::Invalid(format!(
-            "key '{key}' must be string or null"
-        )))
-    }
-}
-
-fn extract_json_int(json: &str, key: &str) -> Result<u64, DraftSessionError> {
-    let pattern = format!("\"{key}\":");
-    let pos = json
-        .find(&pattern)
-        .ok_or_else(|| DraftSessionError::Invalid(format!("missing key '{key}'")))?;
-    let rest = &json[pos + pattern.len()..].trim_start();
-    let num_end = rest
-        .find(|c: char| !c.is_ascii_digit())
-        .unwrap_or(rest.len());
-    rest[..num_end]
-        .parse()
-        .map_err(|_| DraftSessionError::Invalid(format!("invalid integer for '{key}'")))
-}
-
-fn extract_json_string_array(json: &str, key: &str) -> Result<Vec<String>, DraftSessionError> {
-    let pattern = format!("\"{key}\":");
-    let pos = json
-        .find(&pattern)
-        .ok_or_else(|| DraftSessionError::Invalid(format!("missing key '{key}'")))?;
-    let rest = &json[pos + pattern.len()..].trim_start();
-    if !rest.starts_with('[') {
-        return Err(DraftSessionError::Invalid(format!(
-            "key '{key}' must be an array"
-        )));
-    }
-    let array_end = rest
-        .find(']')
-        .ok_or_else(|| DraftSessionError::Invalid(format!("unterminated array for '{key}'")))?;
-    let body = &rest[1..array_end];
-
-    let mut result = Vec::new();
-    let mut cursor = body;
-    while let Some(quote_start) = cursor.find('"') {
-        let after_quote = &cursor[quote_start + 1..];
-        let quote_end = after_quote.find('"').ok_or_else(|| {
-            DraftSessionError::Invalid(format!("unterminated string in array '{key}'"))
-        })?;
-        result.push(after_quote[..quote_end].to_string());
-        cursor = &after_quote[quote_end + 1..];
-    }
-    Ok(result)
+fn json_string(value: &str) -> Result<String, DraftSessionError> {
+    serde_json::to_string(value)
+        .map_err(|e| DraftSessionError::Invalid(format!("failed to encode string: {e}")))
 }
 
 fn encode_hex(bytes: &[u8]) -> String {

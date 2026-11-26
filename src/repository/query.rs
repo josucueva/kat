@@ -274,7 +274,8 @@ pub enum PhysicalAccountability {
     Modified,
     /// Artifact has a physical locator but no physical materialization was found.
     Missing,
-    /// Artifact has a physical locator but the backend failed to resolve it.
+    /// Artifact has a physical locator but no content baseline was recorded by
+    /// `AccountArtifact`, or the backend failed to resolve it.
     Unresolved,
 }
 

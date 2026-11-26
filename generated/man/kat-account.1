@@ -7,10 +7,12 @@ account \- Re\-baseline artifact accountability (prefer kat author for normal au
 \fBaccount\fR [\fB\-\-description\fR] [\fB\-h\fR|\fB\-\-help\fR] <\fIARTIFACT_ID\fR> 
 .SH DESCRIPTION
 Re\-baseline artifact accountability (prefer kat author for normal authoring)
+.PP
+Records the artifact\*(Aqs current upstream versions and, when it has a locator, the content hash of that file. Until an artifact is accounted, `kat artifacts` reports its physical status as "unresolved"; afterwards edits show as "modified". Commits immediately (no separate `kat commit`); run `kat record` afterwards.
 .SH OPTIONS
 .TP
 \fB\-h\fR, \fB\-\-help\fR
-Print help
+Print help (see a summary with \*(Aq\-h\*(Aq)
 .SH "ADVANCED AUTHORING"
 .TP
 \fB\-\-description\fR \fI<DESCRIPTION>\fR

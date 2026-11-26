@@ -2939,8 +2939,7 @@ pub fn stage_batch_operations_into_session(
     inputs: Vec<StagedOperationInput>,
 ) -> Result<(Vec<Operation>, DraftSession), ChangeError> {
     let root = repository.root_dir();
-    let original_session = read_draft_session(root)
-        .map_err(|_| ChangeError::Precondition(PreconditionError::DraftNotFound))?;
+    let original_session = read_draft_session(root).map_err(draft_read_error)?;
 
     if original_session.status == DraftSessionState::Stale {
         return Err(ChangeError::Conflict);
@@ -3136,10 +3135,21 @@ pub fn commit_session_direct(
 
 /// Commits an open draft change session, performing whole-candidate validation,
 /// materializing canonical objects, and publishing via atomic CAS.
+/// Only a missing session file means "no draft"; an unreadable one must surface.
+fn draft_read_error(error: crate::repository::session::DraftSessionError) -> ChangeError {
+    match error {
+        crate::repository::session::DraftSessionError::NotFound => {
+            ChangeError::Precondition(PreconditionError::DraftNotFound)
+        }
+        other => ChangeError::RefStore(crate::repository::ref_store::RefStoreError::Parse(
+            other.to_string(),
+        )),
+    }
+}
+
 pub fn commit_draft_session(repository: &Repository) -> Result<CommitOutcome, ChangeError> {
     let root = repository.root_dir();
-    let session = read_draft_session(root)
-        .map_err(|_| ChangeError::Precondition(PreconditionError::DraftNotFound))?;
+    let session = read_draft_session(root).map_err(draft_read_error)?;
 
     match commit_session_direct(repository, &session) {
         Ok(outcome) => {

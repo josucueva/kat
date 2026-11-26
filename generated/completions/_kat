@@ -416,8 +416,8 @@ _arguments "${_arguments_options[@]}" : \
 (account)
 _arguments "${_arguments_options[@]}" : \
 '--description=[Optional detailed description]:DESCRIPTION:_default' \
-'-h[Print help]' \
-'--help[Print help]' \
+'-h[Print help (see more with '\''--help'\'')]' \
+'--help[Print help (see more with '\''--help'\'')]' \
 ':artifact_id -- Artifact element ID or unique hex prefix:_default' \
 && ret=0
 ;;

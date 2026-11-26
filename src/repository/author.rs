@@ -25,7 +25,7 @@ use crate::repository::session::{
 
 /// Declarative claim supported by the authoring compiler.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-#[serde(tag = "kind", rename_all = "snake_case")]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum AuthorClaim {
     /// Create a new knowledge element.
     #[serde(alias = "CreateElement")]
@@ -112,6 +112,7 @@ pub enum AuthorClaim {
 
 /// Legacy externally-tagged DTO for backward compatibility with v0.4.0 JSON shapes.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub enum AuthorClaimLegacy {
     CreateElement {
         #[serde(alias = "type")]

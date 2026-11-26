@@ -3930,7 +3930,9 @@ fn v031_artifacts_compact_suppresses_note() {
     // Standard output contains explanatory note
     let (out_std, _, ok_std) = run_kat(root, &["artifacts"]);
     assert!(ok_std);
-    assert!(out_std.contains("Note: KAT accountability evaluates semantic target-version alignment; physical file contents are not verified."));
+    assert!(out_std.contains(
+        "Note: physical status compares the file with the content hash recorded by `kat account`"
+    ));
     assert!(out_std.contains("Repository summary"));
 
     // Compact output suppresses note and displays machine status table only

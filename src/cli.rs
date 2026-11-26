@@ -268,6 +268,11 @@ pub enum Command {
     ///   unlink_element     Remove a relationship from draft state
     ///   account_artifact   Re-baseline artifact accountability
     ///
+    /// ARTIFACTS:
+    ///   Give file artifacts a "locator" (workspace-relative path). Unknown claim
+    ///   fields are rejected. After committing, run `kat account <ARTIFACT_ID>` so KAT
+    ///   records the file's content hash and can detect later edits.
+    ///
     /// WORKFLOW REFERENCES:
     ///   A create_element claim may declare a temporary handle such as "@req-auth".
     ///   Later claims in the same draft Change may use that handle instead of a UUID.
@@ -638,6 +643,11 @@ pub enum Command {
     },
 
     /// Re-baseline artifact accountability (prefer kat author for normal authoring)
+    ///
+    /// Records the artifact's current upstream versions and, when it has a locator,
+    /// the content hash of that file. Until an artifact is accounted, `kat artifacts`
+    /// reports its physical status as "unresolved"; afterwards edits show as "modified".
+    /// Commits immediately (no separate `kat commit`); run `kat record` afterwards.
     #[command(next_help_heading = "Advanced Authoring")]
     Account {
         /// Artifact element ID or unique hex prefix

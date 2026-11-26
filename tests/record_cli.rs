@@ -566,3 +566,44 @@ fn check_covers_open_draft_and_commit_record_publishes_revision() {
     assert!(matches!(output.status.code(), Some(0 | 141)));
     assert!(!String::from_utf8_lossy(&output.stderr).contains("panicked"));
 }
+
+#[test]
+fn drafts_round_trip_any_text_and_unreadable_drafts_fail_closed() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    success(root, &["init"]);
+    let claims = root.join("claims.json");
+
+    // Unknown claim fields are rejected instead of silently dropped.
+    fs::write(
+        &claims,
+        r#"[{"kind":"create_element","type_id":"kat.core/artifact","title":"a","properties":{"kat.core/locator":"a"}}]"#,
+    )
+    .unwrap();
+    assert!(failure(root, &["author", claims.to_str().unwrap()]).contains("unknown field"));
+    assert!(success(root, &["check"]).contains("scope: accepted state"));
+
+    // Brackets, quotes and control characters survive the draft session file.
+    fs::write(
+        &claims,
+        r#"[{"kind":"create_element","type_id":"kat.core/artifact","title":"page","description":"say \"hi\" ] \u0001","handle":"@a-src/app/[id]/page.tsx","locator":"src/app/[id]/page.tsx"}]"#,
+    )
+    .unwrap();
+    success(root, &["author", claims.to_str().unwrap()]);
+    assert!(success(root, &["check"]).contains("scope: open draft (1 staged operations)"));
+
+    // A corrupted draft is reported, never mistaken for "no draft".
+    let session = root.join(".kat/work/change/session.json");
+    let original = fs::read_to_string(&session).unwrap();
+    fs::write(&session, &original[..original.len() / 2]).unwrap();
+    assert!(failure(root, &["check"]).contains("invalid draft session file"));
+    let commit = failure(root, &["commit"]);
+    assert!(commit.contains("invalid draft session file"), "{commit}");
+    assert!(!commit.contains("no open draft"));
+    assert!(success(root, &["status"]).contains("draft session unreadable"));
+
+    fs::write(&session, original).unwrap();
+    assert!(success(root, &["commit"]).contains("@a-src/app/[id]/page.tsx"));
+    let artifacts = String::from_utf8(run(root, &["artifacts"]).stdout).unwrap();
+    assert!(artifacts.contains("physical:    missing") && artifacts.contains("kat account"));
+}

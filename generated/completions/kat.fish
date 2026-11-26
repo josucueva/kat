@@ -178,7 +178,7 @@ complete -c kat -n "__fish_kat_using_subcommand link" -s h -l help -d 'Print hel
 complete -c kat -n "__fish_kat_using_subcommand unlink" -l description -d 'Optional detailed description' -r
 complete -c kat -n "__fish_kat_using_subcommand unlink" -s h -l help -d 'Print help'
 complete -c kat -n "__fish_kat_using_subcommand account" -l description -d 'Optional detailed description' -r
-complete -c kat -n "__fish_kat_using_subcommand account" -s h -l help -d 'Print help'
+complete -c kat -n "__fish_kat_using_subcommand account" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c kat -n "__fish_kat_using_subcommand change; and not __fish_seen_subcommand_from begin status commit abort help" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c kat -n "__fish_kat_using_subcommand change; and not __fish_seen_subcommand_from begin status commit abort help" -f -a "begin" -d 'Open a new multi-operation change transaction'
 complete -c kat -n "__fish_kat_using_subcommand change; and not __fish_seen_subcommand_from begin status commit abort help" -f -a "status" -d 'Inspect status and staged operations of the open change transaction'

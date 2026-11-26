@@ -3631,7 +3631,7 @@ fn print_artifact_accountability_detail(report: &ArtifactAccountabilityReport, q
         }
         println!();
         println!(
-            "Note: KAT accountability evaluates semantic target-version alignment; physical file contents are not verified."
+            "Note: physical status compares the file with the content hash recorded by `kat account`; \"unresolved\" means no hash has been recorded yet (run `kat account <ARTIFACT_ID>`) or the file could not be read."
         );
     }
 }
@@ -3692,7 +3692,7 @@ fn print_artifact_accountability_report(report: &ArtifactAccountabilityReport, s
         );
         println!();
         println!(
-            "Note: KAT accountability evaluates semantic target-version alignment; physical file contents are not verified."
+            "Note: physical status compares the file with the content hash recorded by `kat account`; \"unresolved\" means no hash has been recorded yet (run `kat account <ARTIFACT_ID>`) or the file could not be read."
         );
         return;
     }
@@ -3748,7 +3748,7 @@ fn print_artifact_accountability_report(report: &ArtifactAccountabilityReport, s
     );
     println!();
     println!(
-        "Note: KAT accountability evaluates semantic target-version alignment; physical file contents are not verified."
+        "Note: physical status compares the file with the content hash recorded by `kat account`; \"unresolved\" means no hash has been recorded yet (run `kat account <ARTIFACT_ID>`) or the file could not be read."
     );
 }
 

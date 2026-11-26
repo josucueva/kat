@@ -342,8 +342,8 @@ Register-ArgumentCompleter -Native -CommandName 'kat' -ScriptBlock {
         }
         'kat;account' {
             [CompletionResult]::new('--description', '--description', [CompletionResultType]::ParameterName, 'Optional detailed description')
-            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
-            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
             break
         }
         'kat;change' {
