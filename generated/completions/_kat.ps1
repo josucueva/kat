@@ -270,6 +270,7 @@ Register-ArgumentCompleter -Native -CommandName 'kat' -ScriptBlock {
             [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
             [CompletionResult]::new('show', 'show', [CompletionResultType]::ParameterValue, 'Inspect detailed capabilities and endpoint admissibility for a type')
+            [CompletionResult]::new('upgrade', 'upgrade', [CompletionResultType]::ParameterValue, 'Move the repository to this binary''s core ontology version')
             [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
             break
         }
@@ -280,12 +281,23 @@ Register-ArgumentCompleter -Native -CommandName 'kat' -ScriptBlock {
             [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
             break
         }
+        'kat;ontology;upgrade' {
+            [CompletionResult]::new('--compact', '--compact', [CompletionResultType]::ParameterName, 'Display compact shortened type IDs without human-readable names')
+            [CompletionResult]::new('--json', '--json', [CompletionResultType]::ParameterName, 'Output structured machine JSON envelope')
+            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help (see more with ''--help'')')
+            break
+        }
         'kat;ontology;help' {
             [CompletionResult]::new('show', 'show', [CompletionResultType]::ParameterValue, 'Inspect detailed capabilities and endpoint admissibility for a type')
+            [CompletionResult]::new('upgrade', 'upgrade', [CompletionResultType]::ParameterValue, 'Move the repository to this binary''s core ontology version')
             [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
             break
         }
         'kat;ontology;help;show' {
+            break
+        }
+        'kat;ontology;help;upgrade' {
             break
         }
         'kat;ontology;help;help' {
@@ -576,9 +588,13 @@ Register-ArgumentCompleter -Native -CommandName 'kat' -ScriptBlock {
         }
         'kat;help;ontology' {
             [CompletionResult]::new('show', 'show', [CompletionResultType]::ParameterValue, 'Inspect detailed capabilities and endpoint admissibility for a type')
+            [CompletionResult]::new('upgrade', 'upgrade', [CompletionResultType]::ParameterValue, 'Move the repository to this binary''s core ontology version')
             break
         }
         'kat;help;ontology;show' {
+            break
+        }
+        'kat;help;ontology;upgrade' {
             break
         }
         'kat;help;validate' {

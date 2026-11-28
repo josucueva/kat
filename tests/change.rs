@@ -132,7 +132,7 @@ fn prepare_change_resolves_loads_and_does_not_publish() {
 
     // Base OntologyVersion loaded: the spec-derived core ontology.
     assert_eq!(context.ontology.element_types.len(), 7);
-    assert_eq!(context.ontology.relationship_types.len(), 10);
+    assert_eq!(context.ontology.relationship_types.len(), 11);
     assert_eq!(
         context.ontology.element_types[5].type_id,
         "kat.core/requirement"

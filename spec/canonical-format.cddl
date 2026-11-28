@@ -348,6 +348,7 @@ repository-revision = {
 ;   5 -> Unlink
 ;   6 -> SupersedeElement
 ;   7 -> AccountArtifact
+;   8 -> AdoptOntologyVersion
 
 operation =
   create-element
@@ -357,6 +358,7 @@ operation =
   / unlink
   / supersede
   / account-artifact
+  / adopt-ontology-version
 
 ; ---------------------------------------------------------------------------
 ; CreateElement
@@ -483,5 +485,24 @@ relationship-reconciliation = [
   uuid,
   object-id,
   uuid,
+  object-id
+]
+
+; ---------------------------------------------------------------------------
+; AdoptOntologyVersion
+; ---------------------------------------------------------------------------
+
+; Fields:
+;
+;   0 -> operation kind = 8
+;   1 -> expected current OntologyVersion ObjectId (the base state's
+;        ontology_version)
+;   2 -> new OntologyVersion ObjectId (same ontology_id, different ObjectId)
+;
+; A ChangeRevision containing this operation MUST contain no other operation.
+
+adopt-ontology-version = [
+  8,
+  object-id,
   object-id
 ]

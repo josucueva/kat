@@ -25,6 +25,9 @@ const ENCODED_INVALID_DIR: &str = "spec/vectors/invalid/encoded";
 /// tests inside a real property-map context.
 fn expected_variant(name: &str) -> Option<DecodingError> {
     match name {
+        "adopt-ontology-version-wrong-arity" => Some(DecodingError::InvalidOperation),
+        "adopt-ontology-version-kind-mismatch" => Some(DecodingError::InvalidUuid),
+        "adopt-ontology-version-non-canonical-kind" => Some(DecodingError::NonCanonicalEncoding),
         "duplicate-cbor-map-key" => Some(DecodingError::DuplicateMapKey),
         "indefinite-array" => Some(DecodingError::NonCanonicalEncoding),
         "indefinite-map" => Some(DecodingError::NonCanonicalEncoding),

@@ -431,15 +431,15 @@ fn v04_porcelain_ontology_guidance_test() {
   },
   {
     "kind": "create_element",
-    "type_id": "kat.core/validation",
-    "title": "Auth Test Suite",
-    "handle": "@val-auth"
+    "type_id": "kat.core/requirement",
+    "title": "Auth Requirement",
+    "handle": "@req-auth"
   },
   {
     "kind": "link_element",
     "relationship_type_id": "kat.core/represents",
     "source_ref": "@art-auth",
-    "target_ref": "@val-auth"
+    "target_ref": "@req-auth"
   }
 ]"#,
     )

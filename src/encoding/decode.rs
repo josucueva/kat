@@ -722,6 +722,15 @@ fn decode_operation(value: &CborValue) -> Result<Operation, DecodingError> {
                 reconciliations,
             })
         }
+        8 => {
+            if items.len() != 3 {
+                return Err(DecodingError::InvalidOperation);
+            }
+            Ok(Operation::AdoptOntologyVersion {
+                expected_ontology_version: expect_object_id(&items[1])?,
+                new_ontology_version: expect_object_id(&items[2])?,
+            })
+        }
         _ => Err(DecodingError::InvalidOperation),
     }
 }
@@ -791,6 +800,57 @@ mod tests {
         assert_eq!(decoded, object);
         let reencoded = canonical_bytes(&decoded).unwrap();
         assert_eq!(reencoded, bytes, "re-encode must reproduce the bytes");
+    }
+
+    fn adopt_change() -> CanonicalObject {
+        CanonicalObject {
+            payload: CanonicalPayload::ChangeRevision(ChangeRevision {
+                change_id: change_id(1),
+                base_states: vec![object_id(1)],
+                result_state: object_id(2),
+                operations: vec![Operation::AdoptOntologyVersion {
+                    expected_ontology_version: object_id(5),
+                    new_ontology_version: object_id(6),
+                }],
+                dependencies: vec![],
+                description: None,
+            }),
+        }
+    }
+
+    #[test]
+    fn adopt_ontology_version_round_trips_with_literal_kind_8() {
+        round_trip(adopt_change());
+        let bytes = canonical_bytes(&adopt_change()).unwrap();
+        // operations array: [8, expected, new]
+        let needle = [0x83u8, 0x08, 0x58, 0x20];
+        assert!(bytes.windows(4).any(|w| w == needle));
+    }
+
+    #[test]
+    fn adopt_ontology_version_rejects_wrong_arity_and_bad_ids() {
+        let id = |n: u8| CborValue::Bytes(vec![n; 32]);
+        let kind = || CborValue::UInt(8);
+        assert_eq!(
+            decode_operation(&CborValue::Array(vec![kind(), id(5)])),
+            Err(DecodingError::InvalidOperation)
+        );
+        assert_eq!(
+            decode_operation(&CborValue::Array(vec![kind(), id(5), id(6), id(7)])),
+            Err(DecodingError::InvalidOperation)
+        );
+        assert_eq!(
+            decode_operation(&CborValue::Array(vec![
+                kind(),
+                id(5),
+                CborValue::Bytes(vec![6; 31])
+            ])),
+            Err(DecodingError::InvalidObjectId)
+        );
+        assert_eq!(
+            decode_operation(&CborValue::Array(vec![CborValue::UInt(9), id(5), id(6)])),
+            Err(DecodingError::InvalidOperation)
+        );
     }
 
     #[test]

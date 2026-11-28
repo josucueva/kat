@@ -507,6 +507,7 @@ kat.core/addresses
 kat.core/restricts
 kat.core/guides
 kat.core/realizes
+kat.core/contributes-to
 kat.core/represents
 kat.core/derived-from
 kat.core/validates
@@ -700,6 +701,7 @@ Schema version 1 operation kinds are:
 5  Unlink
 6  SupersedeElement
 7  AccountArtifact
+8  AdoptOntologyVersion
 ```
 
 Operation identifiers are permanent protocol values.
@@ -813,6 +815,22 @@ where `reconciliations` is a non-empty array of baseline reconciliation entries:
 The entries in `reconciliations` MUST be strictly sorted lexicographically by the canonical 16-byte UUID representation of `relationship_id` (RFC 4122 UUID bytes).
 
 Duplicate `relationship_id` entries within `reconciliations` are invalid.
+
+## AdoptOntologyVersion
+
+Canonical semantic structure (operation kind 8):
+
+```text
+[
+    8,
+    expected_ontology_version,
+    new_ontology_version
+]
+```
+
+where `expected_ontology_version` is the Object ID of the `OntologyVersion` used by the base state and `new_ontology_version` is the Object ID of the `OntologyVersion` to adopt.
+
+A `ChangeRevision` containing this operation MUST contain exactly this one operation. The rule is enforced by semantic validation, not by the canonical structure.
 
 ---
 

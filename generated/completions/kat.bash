@@ -289,6 +289,9 @@ _kat() {
             kat__subcmd__help__subcmd__ontology,show)
                 cmd="kat__subcmd__help__subcmd__ontology__subcmd__show"
                 ;;
+            kat__subcmd__help__subcmd__ontology,upgrade)
+                cmd="kat__subcmd__help__subcmd__ontology__subcmd__upgrade"
+                ;;
             kat__subcmd__help__subcmd__remote,add)
                 cmd="kat__subcmd__help__subcmd__remote__subcmd__add"
                 ;;
@@ -307,11 +310,17 @@ _kat() {
             kat__subcmd__ontology,show)
                 cmd="kat__subcmd__ontology__subcmd__show"
                 ;;
+            kat__subcmd__ontology,upgrade)
+                cmd="kat__subcmd__ontology__subcmd__upgrade"
+                ;;
             kat__subcmd__ontology__subcmd__help,help)
                 cmd="kat__subcmd__ontology__subcmd__help__subcmd__help"
                 ;;
             kat__subcmd__ontology__subcmd__help,show)
                 cmd="kat__subcmd__ontology__subcmd__help__subcmd__show"
+                ;;
+            kat__subcmd__ontology__subcmd__help,upgrade)
+                cmd="kat__subcmd__ontology__subcmd__help__subcmd__upgrade"
                 ;;
             kat__subcmd__remote,add)
                 cmd="kat__subcmd__remote__subcmd__add"
@@ -1140,7 +1149,7 @@ _kat() {
             return 0
             ;;
         kat__subcmd__help__subcmd__ontology)
-            opts="show"
+            opts="show upgrade"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -1154,6 +1163,20 @@ _kat() {
             return 0
             ;;
         kat__subcmd__help__subcmd__ontology__subcmd__show)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        kat__subcmd__help__subcmd__ontology__subcmd__upgrade)
             opts=""
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
@@ -1542,7 +1565,7 @@ _kat() {
             return 0
             ;;
         kat__subcmd__ontology)
-            opts="-h --compact --json --help show help"
+            opts="-h --compact --json --help show upgrade help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 2 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -1556,7 +1579,7 @@ _kat() {
             return 0
             ;;
         kat__subcmd__ontology__subcmd__help)
-            opts="show help"
+            opts="show upgrade help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
                 return 0
@@ -1597,7 +1620,35 @@ _kat() {
             COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
             return 0
             ;;
+        kat__subcmd__ontology__subcmd__help__subcmd__upgrade)
+            opts=""
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 4 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
         kat__subcmd__ontology__subcmd__show)
+            opts="-h --compact --json --help"
+            if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
+                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                return 0
+            fi
+            case "${prev}" in
+                *)
+                    COMPREPLY=()
+                    ;;
+            esac
+            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            return 0
+            ;;
+        kat__subcmd__ontology__subcmd__upgrade)
             opts="-h --compact --json --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 3 ]] ; then
                 COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )

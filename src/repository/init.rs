@@ -288,6 +288,12 @@ pub fn initial_core_ontology(id: OntologyId) -> OntologyVersion {
                 &["kat.core/requirement"],
             ),
             relationship_type(
+                "kat.core/contributes-to",
+                "Contributes To",
+                &["kat.core/implementation"],
+                &["kat.core/requirement"],
+            ),
+            relationship_type(
                 "kat.core/depends-on",
                 "Depends On",
                 &["kat.core/implementation"],
@@ -326,7 +332,7 @@ pub fn initial_core_ontology(id: OntologyId) -> OntologyVersion {
                 "kat.core/represents",
                 "Represents",
                 &["kat.core/artifact"],
-                &["kat.core/implementation"],
+                &["kat.core/implementation", "kat.core/validation"],
             ),
             relationship_type(
                 "kat.core/restricts",
@@ -456,6 +462,7 @@ mod tests {
             relationship_ids,
             [
                 "kat.core/addresses",
+                "kat.core/contributes-to",
                 "kat.core/depends-on",
                 "kat.core/derived-from",
                 "kat.core/guides",
@@ -469,7 +476,7 @@ mod tests {
         );
 
         // motivates: Intent -> {Requirement, Design Decision}
-        let motivates = &o1.relationship_types[4];
+        let motivates = &o1.relationship_types[5];
         assert_eq!(
             motivates.allowed_source_types.as_slice(),
             &["kat.core/intent"][..]
@@ -480,7 +487,7 @@ mod tests {
         );
 
         // derived-from: Artifact -> {Requirement, Constraint, Design Decision, Implementation}
-        let derived_from = &o1.relationship_types[2];
+        let derived_from = &o1.relationship_types[3];
         assert_eq!(
             derived_from.allowed_source_types.as_slice(),
             &["kat.core/artifact"][..]
@@ -493,6 +500,30 @@ mod tests {
                 "kat.core/implementation",
                 "kat.core/requirement",
             ][..]
+        );
+
+        // represents: Artifact -> {Implementation, Validation}
+        let represents = &o1.relationship_types[7];
+        assert_eq!(represents.type_id, "kat.core/represents");
+        assert_eq!(
+            represents.allowed_source_types.as_slice(),
+            &["kat.core/artifact"][..]
+        );
+        assert_eq!(
+            represents.allowed_target_types.as_slice(),
+            &["kat.core/implementation", "kat.core/validation"][..]
+        );
+
+        // contributes-to: Implementation -> Requirement
+        let contributes = &o1.relationship_types[1];
+        assert_eq!(contributes.name, "Contributes To");
+        assert_eq!(
+            contributes.allowed_source_types.as_slice(),
+            &["kat.core/implementation"][..]
+        );
+        assert_eq!(
+            contributes.allowed_target_types.as_slice(),
+            &["kat.core/requirement"][..]
         );
 
         // The ontology is structurally canonical (sorted, unique).

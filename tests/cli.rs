@@ -3337,7 +3337,7 @@ fn phase17_acceptance_cli_flow_end_to_end() {
     assert!(ok_sum, "kat ontology failed: {out_summary}");
     assert!(out_summary.contains("ONTOLOGY"));
     assert!(out_summary.contains("ELEMENT TYPES (7)"));
-    assert!(out_summary.contains("RELATIONSHIP TYPES (10)"));
+    assert!(out_summary.contains("RELATIONSHIP TYPES (11)"));
     assert!(out_summary.contains("kat.core/requirement"));
     assert!(out_summary.contains("kat.core/realizes"));
     assert!(out_summary.contains("NAME")); // verifies NAME column present

@@ -83,6 +83,7 @@ Canonical mutation operations include:
 * `Unlink`
 * `SupersedeElement`
 * `AccountArtifact`
+* `AdoptOntologyVersion`
 
 Mutation operations contribute semantic effects to a Change. They may modify the candidate `SemanticState`, record accepted semantic history, or both.
 
@@ -152,7 +153,7 @@ result_state == base_state
 
 In both cases, acceptance creates a distinct immutable `ChangeRevision`.
 
-`AccountArtifact` is one example of an operation that records explicit semantic acknowledgment of accountability baselines without modifying the candidate `SemanticState`. A multi-operation Change may also produce net-zero state effects even when individual operations modify the working candidate during evaluation.
+`AdoptOntologyVersion` must be the only operation in its Change. `AccountArtifact` is one example of an operation that records explicit semantic acknowledgment of accountability baselines without modifying the candidate `SemanticState`. A multi-operation Change may also produce net-zero state effects even when individual operations modify the working candidate during evaluation.
 
 ---
 

@@ -6,7 +6,7 @@ use crate::domain::identity::{ElementId, ObjectId, RelationshipId};
 
 /// A semantic mutation operation contained in a ChangeRevision.
 ///
-/// The canonical numeric operation identifiers (`1`..`6`) are assigned
+/// The canonical numeric operation identifiers (`1`..`8`) are assigned
 /// explicitly by the encoder (step 0.4); this enum does not hard-code them.
 /// Operation order inside a Change is semantically meaningful and is preserved
 /// by `Vec<Operation>` in `ChangeRevision`.
@@ -69,6 +69,13 @@ pub enum Operation {
         artifact_id: ElementId,
         /// List of relationship baseline reconciliations.
         reconciliations: Vec<RelationshipReconciliation>,
+    },
+    /// `8` — move the repository to a newer version of its ontology.
+    AdoptOntologyVersion {
+        /// Deterministic precondition: the base state's ontology version.
+        expected_ontology_version: ObjectId,
+        /// ObjectId of the new OntologyVersion (same ontology identity).
+        new_ontology_version: ObjectId,
     },
 }
 

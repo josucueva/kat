@@ -187,6 +187,27 @@ Re-baselines direct accountability relationships originating from an artifact el
 
 ---
 
+### AdoptOntologyVersion
+
+Moves the semantic state to a different version of its ontology.
+
+**Preconditions:**
+* `expected_ontology_version` must equal the `ontology_version` of $S_{\text{working}}$.
+* `new_ontology_version` must identify a stored `OntologyVersion` with the same `ontology_id` as the current ontology version.
+* `new_ontology_version` must differ from `expected_ontology_version`.
+* The operation must be the only operation in its Change.
+* Every element type in $S_{\text{working}}$ (including deprecated and superseded elements) must be defined by the new ontology version, and every relationship in $S_{\text{working}}$ must use a relationship type defined by the new ontology version whose allowed source and target types include the types of its endpoint elements. The first offending element or relationship is reported by identity and type.
+
+**Candidate Effects:**
+* No `KnowledgeElementVersion` or `RelationshipVersion` objects are produced.
+* The candidate `SemanticState` equals $S_{\text{working}}$ with only `ontology_version` replaced by `new_ontology_version`.
+
+**Postconditions:**
+* The candidate state fully conforms to the adopted ontology version.
+* Later Changes are validated against the adopted ontology version.
+
+---
+
 ## Query Operations
 
 Query operations inspect the semantic model without changing its state.

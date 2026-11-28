@@ -49,6 +49,7 @@ session state.
 
 * `kat init`
 * `kat migrate`
+* `kat ontology upgrade`
 * `kat commit`
 * `kat record [PATH ...]`
 * `kat clone <REMOTE> <REFERENCE> <DESTINATION>`
@@ -71,6 +72,18 @@ project with an existing `.git` directory, KAT preserves it under
 `kat migrate` explicitly upgrades a v0.4 format-1 repository; ordinary
 repository commands fail with a migration-required error until that operation
 completes.
+
+`kat ontology upgrade` moves an existing repository to the core ontology
+version defined by the running binary. It stores that ontology (keeping the
+repository's ontology identity) and publishes a single `AdoptOntologyVersion`
+Change, then lists the relationship and element types it added or changed.
+It refuses while a draft change transaction is open, refuses when an existing
+element or relationship does not conform to the new version (naming the first
+offender), and prints `ontology already current` with exit status 0 when no
+upgrade is needed. Run `kat record` afterwards to include the Change in a
+repository revision. `kat ontology` without a subcommand inspects the ontology
+and `kat ontology show <type>` inspects one type; both accept `--json`, as does
+`upgrade`.
 
 `kat commit` accepts a semantic Change and moves the accepted semantic head.
 It does not capture physical edits or move the workspace base. `kat record`
@@ -97,6 +110,7 @@ token with `KAT_REMOTE_TOKEN`; it is not copied to the clone.
 ```text
 kat init
 kat migrate
+kat ontology [upgrade | show <type>] [--json]
 kat commit
 kat record [PATH ...]
 kat status [--compact]

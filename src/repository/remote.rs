@@ -757,6 +757,13 @@ fn change_dependencies(change: &ChangeRevision, dependencies: &mut Vec<(ObjectId
                     ));
                 }
             }
+            Operation::AdoptOntologyVersion {
+                expected_ontology_version,
+                new_ontology_version,
+            } => {
+                dependencies.push((*expected_ontology_version, ObjectKind::OntologyVersion));
+                dependencies.push((*new_ontology_version, ObjectKind::OntologyVersion));
+            }
         }
     }
 }
@@ -806,4 +813,30 @@ fn validate_remote_references(
         }
     }
     Ok(references)
+}
+
+#[cfg(test)]
+mod adoption_dependency_tests {
+    use super::*;
+    use crate::domain::identity::ChangeId;
+
+    #[test]
+    fn adopt_ontology_version_depends_on_both_ontology_versions() {
+        let id = |n: u8| ObjectId::from_bytes([n; 32]);
+        let change = ChangeRevision {
+            change_id: ChangeId::new(),
+            base_states: vec![id(1)],
+            result_state: id(2),
+            operations: vec![Operation::AdoptOntologyVersion {
+                expected_ontology_version: id(5),
+                new_ontology_version: id(6),
+            }],
+            dependencies: vec![],
+            description: None,
+        };
+        let mut dependencies = Vec::new();
+        change_dependencies(&change, &mut dependencies);
+        assert!(dependencies.contains(&(id(5), ObjectKind::OntologyVersion)));
+        assert!(dependencies.contains(&(id(6), ObjectKind::OntologyVersion)));
+    }
 }

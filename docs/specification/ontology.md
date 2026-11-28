@@ -342,14 +342,39 @@ Payments must support refunds
 
 `realizes` does not by itself prove that the requirement is correctly satisfied. That determination belongs to validation.
 
-## represents
+## contributes-to
 
-Indicates that an Artifact provides a concrete representation of an implementation concept.
+Indicates that an Implementation delivers part of a Requirement.
 
 Valid relationship:
 
 ```text
+Implementation -> Requirement
+```
+
+Example:
+
+```text
+Implementation:
+Refund validation step
+
+    contributes-to
+
+Requirement:
+Payments must support refunds
+```
+
+`contributes-to` is partial progress, not realization. It does not satisfy the requirement's need for a `realizes` path: graph-quality diagnostics continue to report a requirement that has only `contributes-to` links as lacking a realization path.
+
+## represents
+
+Indicates that an Artifact provides a concrete representation of an implementation or validation concept.
+
+Valid relationships:
+
+```text
 Artifact -> Implementation
+Artifact -> Validation
 ```
 
 Example:
@@ -364,7 +389,7 @@ Implementation:
 Payment processing component
 ```
 
-`represents` asserts that the target `Implementation` concept is concretely materialized by the artifact.
+`represents` asserts that the target `Implementation` or `Validation` concept is concretely materialized by the artifact. For example, a test file artifact can represent its `Validation`.
 
 ## derived-from
 
@@ -391,7 +416,7 @@ Requirement:
 Expose refund operation
 ```
 
-Unlike `represents`, which links an artifact specifically to its semantic implementation realization, `derived-from` links an artifact to any knowledge element that informed, constrained, or produced it.
+Unlike `represents`, which links an artifact specifically to the implementation or validation concept it materializes, `derived-from` links an artifact to any knowledge element that informed, constrained, or produced it.
 
 ## validates
 
@@ -560,6 +585,10 @@ The change model determines how those operations evolve the semantic state.
 
 The ontology determines whether the resulting elements and relationships are semantically valid.
 
+## Adopting a newer ontology version
+
+An existing repository does not change ontology version implicitly. The `AdoptOntologyVersion` operation (see `operations.md`) moves the accepted state to another `OntologyVersion` of the same ontology identity, and is accepted only when every existing element and relationship conforms to the new version. `kat ontology upgrade` adopts the core ontology defined by the running KAT release.
+
 # Initial Core Ontology Summary
 
 The initial ontology can be summarized as:
@@ -597,9 +626,14 @@ Implementation
     realizes
         Requirement
 
+Implementation
+    contributes-to
+        Requirement
+
 Artifact
     represents
         Implementation
+        Validation
 
 Artifact
     derived-from

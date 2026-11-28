@@ -32,7 +32,7 @@ use std::cmp::Ordering;
 
 use crate::domain::change::ChangeRevision;
 use crate::domain::element::{KnowledgeElementVersion, Lifecycle};
-use crate::domain::identity::{ChangeId, ElementId, ObjectId, RelationshipId};
+use crate::domain::identity::{ChangeId, ElementId, ObjectId, OntologyId, RelationshipId};
 use crate::domain::ontology::OntologyVersion;
 use crate::domain::operation::Operation;
 use crate::domain::property::PropertyValue;
@@ -117,6 +117,26 @@ pub enum PreconditionError {
     NotAnArtifact(ElementId),
     /// Artifact has no active direct accountability relationships ('represents', 'derived-from').
     NoAccountabilityRelationships(ElementId),
+    /// `AdoptOntologyVersion` expected a different ontology version than the base state has.
+    OntologyVersionMismatch {
+        expected: ObjectId,
+        actual: ObjectId,
+    },
+    /// The adopted ontology version belongs to a different ontology identity.
+    OntologyIdentityMismatch {
+        expected: OntologyId,
+        actual: OntologyId,
+    },
+    /// The adopted ontology version is the one the base state already uses.
+    OntologyVersionUnchanged,
+    /// `AdoptOntologyVersion` must be the only operation in its change.
+    OntologyAdoptionNotSole,
+    /// The existing state does not conform to the adopted ontology version.
+    OntologyAdoptionNonConforming {
+        /// The first offending element or relationship.
+        subject: String,
+        cause: Box<OntologyError>,
+    },
 }
 
 /// Error produced by the Change Engine.
@@ -1332,6 +1352,145 @@ pub fn apply_account_artifact(
         reconciliations,
         candidate_state,
         candidate_state_id,
+    })
+}
+
+/// Input for moving the repository to a newer version of its ontology.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AdoptOntologyVersionInput {
+    /// The ontology version the caller believes the base state uses.
+    pub expected_ontology_version: ObjectId,
+    /// The already-stored OntologyVersion to adopt.
+    pub new_ontology_version: ObjectId,
+}
+
+/// Applies `AdoptOntologyVersion` to `context` and returns the candidate state:
+/// the base state with only `ontology_version` replaced. Fails closed unless
+/// the new version exists, shares the ontology identity, differs from the
+/// current one, and every element and relationship of the state conforms to it.
+fn apply_adopt_ontology_version(
+    store: &ObjectStore,
+    context: &ChangeContext,
+    input: &AdoptOntologyVersionInput,
+) -> Result<SemanticState, ChangeError> {
+    let current = context.base_state.ontology_version;
+    if input.expected_ontology_version != current {
+        return Err(ChangeError::Precondition(
+            PreconditionError::OntologyVersionMismatch {
+                expected: input.expected_ontology_version,
+                actual: current,
+            },
+        ));
+    }
+    if input.new_ontology_version == current {
+        return Err(ChangeError::Precondition(
+            PreconditionError::OntologyVersionUnchanged,
+        ));
+    }
+    let new_ontology = match load_typed(
+        store,
+        input.new_ontology_version,
+        ObjectKind::OntologyVersion,
+    )?
+    .payload
+    {
+        CanonicalPayload::OntologyVersion(o) => o,
+        _ => unreachable!("kind verified by load_typed"),
+    };
+    if new_ontology.ontology_id != context.ontology.ontology_id {
+        return Err(ChangeError::Precondition(
+            PreconditionError::OntologyIdentityMismatch {
+                expected: context.ontology.ontology_id,
+                actual: new_ontology.ontology_id,
+            },
+        ));
+    }
+
+    let nonconforming = |subject: String, cause: OntologyError| {
+        ChangeError::Precondition(PreconditionError::OntologyAdoptionNonConforming {
+            subject,
+            cause: Box::new(cause),
+        })
+    };
+    let mut element_types = std::collections::HashMap::new();
+    for entry in &context.base_state.elements {
+        let element = load_element_version_context(context, store, entry.version)?;
+        validate_element_type(&new_ontology, &element.type_id)
+            .map_err(|e| nonconforming(format!("element {}", entry.element_id), e))?;
+        element_types.insert(entry.element_id, element.type_id);
+    }
+    for entry in &context.base_state.relationships {
+        let rel = load_relationship_version_context(context, store, entry.version)?;
+        let endpoint_type = |id: ElementId| {
+            element_types
+                .get(&id)
+                .ok_or(ChangeError::Precondition(
+                    PreconditionError::ElementNotFound(id),
+                ))
+                .cloned()
+        };
+        validate_relationship(
+            &new_ontology,
+            &rel.relationship_type,
+            &endpoint_type(rel.source_element_id)?,
+            &endpoint_type(rel.target_element_id)?,
+        )
+        .map_err(|e| nonconforming(format!("relationship {}", entry.relationship_id), e))?;
+    }
+
+    let mut candidate = context.base_state.clone();
+    candidate.ontology_version = input.new_ontology_version;
+    Ok(candidate)
+}
+
+/// Result of [`upgrade_core_ontology`].
+#[derive(Debug)]
+pub enum OntologyUpgrade {
+    /// The repository already uses this binary's core ontology definition.
+    AlreadyCurrent { ontology_version: ObjectId },
+    /// The repository moved to this binary's core ontology definition.
+    Upgraded {
+        previous_version: ObjectId,
+        new_version: ObjectId,
+        diff: Box<crate::domain::ontology::OntologyDiff>,
+        state_id: ObjectId,
+        change_revision_id: ObjectId,
+    },
+}
+
+/// Moves the repository to this binary's core ontology (keeping the
+/// repository's ontology identity) with a single `AdoptOntologyVersion` change.
+pub fn upgrade_core_ontology(
+    repository: &Repository,
+    description: Option<String>,
+) -> Result<OntologyUpgrade, ChangeError> {
+    let context = prepare_change(repository)?;
+    let previous_version = context.base_state.ontology_version;
+    let new_ontology = crate::repository::init::initial_core_ontology(context.ontology.ontology_id);
+    let bytes = canonical_bytes(&CanonicalObject {
+        payload: CanonicalPayload::OntologyVersion(new_ontology.clone()),
+    })?;
+    let new_version = repository.object_store().put(&bytes)?;
+    if new_version == previous_version {
+        return Ok(OntologyUpgrade::AlreadyCurrent {
+            ontology_version: previous_version,
+        });
+    }
+    let diff = crate::domain::ontology::OntologyDiff::between(&context.ontology, &new_ontology);
+    let (_, published) = publish_single_operation(
+        repository,
+        StagedOperationInput::AdoptOntologyVersion(AdoptOntologyVersionInput {
+            expected_ontology_version: previous_version,
+            new_ontology_version: new_version,
+        }),
+        description,
+    )?;
+    Ok(OntologyUpgrade::Upgraded {
+        previous_version,
+        new_version,
+        diff: Box::new(diff),
+        state_id: published.persisted.prepared.state_id,
+        change_revision_id: published.persisted.prepared.change_revision_id,
     })
 }
 
@@ -2773,6 +2932,8 @@ pub enum StagedOperationInput {
     UnlinkElement(UnlinkElementInput),
     /// Re-baseline an artifact's accountability relationships.
     AccountArtifact(AccountArtifactInput),
+    /// Move the repository to a newer version of its ontology.
+    AdoptOntologyVersion(AdoptOntologyVersionInput),
 }
 
 /// Stages one mutation operation in memory onto the working candidate of an open draft change session without persisting to disk.
@@ -2783,6 +2944,17 @@ pub fn stage_operation_in_memory(
 ) -> Result<Operation, ChangeError> {
     if session.status == DraftSessionState::Stale {
         return Err(ChangeError::Conflict);
+    }
+
+    let adopting = matches!(input, StagedOperationInput::AdoptOntologyVersion(_));
+    let has_adoption = session
+        .operations
+        .iter()
+        .any(|op| matches!(op, Operation::AdoptOntologyVersion { .. }));
+    if has_adoption || (adopting && !session.operations.is_empty()) {
+        return Err(ChangeError::Precondition(
+            PreconditionError::OntologyAdoptionNotSole,
+        ));
     }
 
     let store = repository.object_store();
@@ -2904,6 +3076,14 @@ pub fn stage_operation_in_memory(
             };
             (op, val.prepared.candidate_state)
         }
+        StagedOperationInput::AdoptOntologyVersion(in_val) => {
+            let candidate = apply_adopt_ontology_version(store, &context, &in_val)?;
+            let op = Operation::AdoptOntologyVersion {
+                expected_ontology_version: in_val.expected_ontology_version,
+                new_ontology_version: in_val.new_ontology_version,
+            };
+            (op, candidate)
+        }
     };
 
     session.operations.push(op.clone());
@@ -2997,6 +3177,17 @@ pub fn commit_session_direct(
     if session.operations.is_empty() {
         return Err(ChangeError::Precondition(
             PreconditionError::EmptyDraftCommit,
+        ));
+    }
+
+    if session.operations.len() > 1
+        && session
+            .operations
+            .iter()
+            .any(|op| matches!(op, Operation::AdoptOntologyVersion { .. }))
+    {
+        return Err(ChangeError::Precondition(
+            PreconditionError::OntologyAdoptionNotSole,
         ));
     }
 
@@ -3264,6 +3455,26 @@ impl std::fmt::Display for PreconditionError {
                 f,
                 "artifact {e0} has no active direct accountability relationships ('represents', 'derived-from')"
             ),
+            Self::OntologyVersionMismatch { expected, actual } => write!(
+                f,
+                "the operation expected ontology version {expected}, but the base state uses {actual}"
+            ),
+            Self::OntologyIdentityMismatch { expected, actual } => write!(
+                f,
+                "the new ontology version belongs to ontology {actual}, but the repository uses ontology {expected}"
+            ),
+            Self::OntologyVersionUnchanged => write!(
+                f,
+                "the new ontology version is identical to the current ontology version"
+            ),
+            Self::OntologyAdoptionNotSole => write!(
+                f,
+                "AdoptOntologyVersion must be the only operation in its change"
+            ),
+            Self::OntologyAdoptionNonConforming { subject, cause } => write!(
+                f,
+                "the existing state does not conform to the new ontology version: {subject}: {cause}"
+            ),
         }
     }
 }
@@ -3452,7 +3663,7 @@ mod tests {
         assert!(context.base_state.elements.is_empty());
         assert!(context.base_state.relationships.is_empty());
         assert_eq!(context.ontology.element_types.len(), 7);
-        assert_eq!(context.ontology.relationship_types.len(), 10);
+        assert_eq!(context.ontology.relationship_types.len(), 11);
     }
 
     #[test]

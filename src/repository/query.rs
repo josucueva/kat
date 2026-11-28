@@ -731,6 +731,7 @@ pub fn history_entry_touches_element(
                         .iter()
                         .any(|r| r.target_element_id == target_element_id)
             }
+            Operation::AdoptOntologyVersion { .. } => false,
         };
         if matches {
             return Ok(true);
@@ -1876,6 +1877,9 @@ pub fn repository_status(repository: &Repository) -> Result<RepositoryStatus, Qu
                     crate::domain::operation::Operation::AccountArtifact { .. } => {
                         "account artifact"
                     }
+                    crate::domain::operation::Operation::AdoptOntologyVersion { .. } => {
+                        "adopt ontology version"
+                    }
                 })
                 .unwrap_or("change")
                 .to_string();
@@ -2451,6 +2455,18 @@ pub fn inspect_draft_session(
                         "[kat.core/artifact] {artifact_id} (reconciled {} edges)",
                         reconciliations.len()
                     ),
+                });
+            }
+            Operation::AdoptOntologyVersion {
+                new_ontology_version,
+                ..
+            } => {
+                staged_operations.push(StagedOperationDetail {
+                    index,
+                    operation_kind: "AdoptOntologyVersion".to_string(),
+                    target_id: new_ontology_version.to_string(),
+                    title: None,
+                    summary: format!("adopt ontology version {new_ontology_version}"),
                 });
             }
         }

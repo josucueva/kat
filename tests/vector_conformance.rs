@@ -182,6 +182,10 @@ fn operation(v: &Value) -> Operation {
                 })
                 .collect(),
         },
+        "adopt-ontology-version" => Operation::AdoptOntologyVersion {
+            expected_ontology_version: object_id(&v["expected_ontology_version"]),
+            new_ontology_version: object_id(&v["new_ontology_version"]),
+        },
         other => panic!("unknown operation kind {other}"),
     }
 }

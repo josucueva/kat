@@ -17,9 +17,9 @@ use kat::encoding::decode_canonical;
 use kat::encoding::object::CanonicalPayload;
 use kat::repository::change::{
     AccountArtifactInput, ChangeError, CreateElementInput, DeprecateElementInput, LinkElementInput,
-    PublishedChange, StagedOperationInput, SupersedeElementInput, UnlinkElementInput,
-    UpdateElementInput, commit_draft_session, prepare_change, publish_single_operation,
-    stage_operation_into_session,
+    OntologyUpgrade, PublishedChange, StagedOperationInput, SupersedeElementInput,
+    UnlinkElementInput, UpdateElementInput, commit_draft_session, prepare_change,
+    publish_single_operation, stage_operation_into_session, upgrade_core_ontology,
 };
 use kat::repository::migration::{MigrationOutcome, initialize_v05_repository, migrate_repository};
 use kat::repository::object_store::ObjectStore;
@@ -1127,6 +1127,7 @@ fn format_operation_name(operation: &Operation) -> &'static str {
         Operation::Link { .. } => "link",
         Operation::Unlink { .. } => "unlink",
         Operation::AccountArtifact { .. } => "account artifact",
+        Operation::AdoptOntologyVersion { .. } => "adopt ontology version",
     }
 }
 
@@ -3235,6 +3236,19 @@ fn print_operation_details(operation: &Operation) {
             println!("      artifact:        {artifact_id}");
             println!("      reconciliations: {}", reconciliations.len());
         }
+        Operation::AdoptOntologyVersion {
+            expected_ontology_version,
+            new_ontology_version,
+        } => {
+            println!(
+                "      expected:    {}",
+                short_object_id(expected_ontology_version)
+            );
+            println!(
+                "      new_version: {}",
+                short_object_id(new_ontology_version)
+            );
+        }
     }
 }
 
@@ -4653,6 +4667,7 @@ fn cmd_ontology(compact: bool, json: bool, command: Option<OntologyCommands>) ->
                 ExitCode::FAILURE
             }
         },
+        Some(OntologyCommands::Upgrade) => cmd_ontology_upgrade(&repository, json),
         Some(OntologyCommands::Show { type_id }) => {
             match show_ontology_type(&repository, &type_id) {
                 Ok(view) => {
@@ -4680,6 +4695,91 @@ fn cmd_ontology(compact: bool, json: bool, command: Option<OntologyCommands>) ->
                 }
             }
         }
+    }
+}
+
+fn cmd_ontology_upgrade(repository: &Repository, json: bool) -> ExitCode {
+    let fail = |code: &str, message: String| {
+        if json {
+            MachinePresenter::present_error(Some(repository), code, &message);
+        } else {
+            eprintln!("kat ontology upgrade: {message}");
+        }
+        ExitCode::FAILURE
+    };
+    if has_draft_session(repository.root_dir()) {
+        return fail(
+            "DraftOpen",
+            "a draft change transaction is open; commit or abort it first".to_string(),
+        );
+    }
+    match upgrade_core_ontology(repository, Some("Adopt current core ontology".to_string())) {
+        Ok(OntologyUpgrade::AlreadyCurrent { ontology_version }) => {
+            if json {
+                MachinePresenter::present_success(
+                    repository,
+                    &serde_json::json!({ "upgraded": false, "ontology_version": ontology_version }),
+                );
+            } else {
+                println!(
+                    "ontology already current ({})",
+                    short_object_id(&ontology_version)
+                );
+            }
+            ExitCode::SUCCESS
+        }
+        Ok(OntologyUpgrade::Upgraded {
+            previous_version,
+            new_version,
+            diff,
+            state_id,
+            change_revision_id,
+        }) => {
+            if json {
+                MachinePresenter::present_success(
+                    repository,
+                    &serde_json::json!({
+                        "upgraded": true,
+                        "previous_ontology_version": previous_version,
+                        "ontology_version": new_version,
+                        "state_id": state_id,
+                        "change_revision_id": change_revision_id,
+                        "diff": diff,
+                    }),
+                );
+            } else {
+                println!(
+                    "upgraded ontology {} -> {}",
+                    short_object_id(&previous_version),
+                    short_object_id(&new_version)
+                );
+                for (label, items) in [
+                    ("added element types", &diff.added_element_types),
+                    ("changed element types", &diff.changed_element_types),
+                    ("removed element types", &diff.removed_element_types),
+                    ("added relationship types", &diff.added_relationship_types),
+                    (
+                        "changed relationship types",
+                        &diff.changed_relationship_types,
+                    ),
+                    (
+                        "removed relationship types",
+                        &diff.removed_relationship_types,
+                    ),
+                ] {
+                    if !items.is_empty() {
+                        println!("  {label}:");
+                        for item in items {
+                            println!("    {item}");
+                        }
+                    }
+                }
+                println!("  change_revision_id: {change_revision_id}");
+                println!("run kat record to publish this change");
+            }
+            ExitCode::SUCCESS
+        }
+        Err(err) => fail("OntologyUpgradeFailed", err.to_string()),
     }
 }
 

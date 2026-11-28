@@ -37,6 +37,7 @@ Phases 10 and 11 are frozen. Phase 12's transport, Hub, authenticated remote wor
 | Phase 14.3 | `f846ef2` | Authoring workflow fixes from dogfooding a real project: `kat check` evaluates the open draft (mechanical and graph quality) and reports its scope; `kat commit --record` commits then records; closed stdout pipes exit 141 instead of panicking. Known gap: commits rejected for validation violations report `EmptyDraftCommit`. Full gate: 698 tests, build, fmt, Clippy, and generated assets clean. |
 | Phase 14.4 | `b7d08b9` | Fail-closed authoring fixes found by multi-agent dogfooding: the draft session file is parsed and written with `serde_json` (the hand-rolled parser truncated at the first `]` or `"`, so a handle such as `@a-src/app/[id]/page.tsx` made the draft unreadable); `commit`, staging, `check`, and workspace status report an unreadable draft instead of treating it as absent; `kat author` rejects unknown claim fields; `kat artifacts`/`kat account` help explain that physical baselines come from `kat account`. Full gate: 699 tests, build, fmt, Clippy, and generated assets clean. |
 | Phase 14.5 | `2162555` | Dogfooding fixes: `kat author --example` now shows an artifact with `locator` and its `represents` link; the format-migration error names the `.kat` directory it read (agents misread a stale nested repository as a KAT bug). Full gate: 699 tests, build, fmt, Clippy clean. |
+| Phase 14.6 | `pending` | New `AdoptOntologyVersion` operation (kind 8; `[8, expected, new]`, golden vector plus encoded-invalid cases) moves an existing repository to a newer version of its ontology; it must be the sole operation, keep the ontology identity, and only applies when every element and relationship conforms to the new version. `kat ontology upgrade` adopts the binary's core ontology and lists the type diff. Core ontology: `represents` may target `validation`; new `contributes-to` (implementation to requirement) does not count as realization for GQ-02. Gate in the commit message. |
 
 ## 1. Objective
 
@@ -829,6 +830,7 @@ Validate KAT v0.5 as a complete user-facing software repository across semantic 
 - [x] Step 14.3: make `kat check` cover the open draft, add `kat commit --record`, and exit cleanly on closed output pipes.
 - [x] Step 14.4: parse draft sessions with `serde_json`, surface unreadable drafts, reject unknown authoring fields, and document artifact baselining.
 - [x] Step 14.5: show artifact `locator` in `kat author --example` and name the repository in migration-required errors.
+- [x] Step 14.6: ontology adoption operation (kind 8), kat ontology upgrade, and core ontology additions (represents → validation, contributes-to).
 - [ ] Resolve the finalized non-conflicting merge authority contract, then pass SYS-02 and execute SYS-04..SYS-05.
 ### Tests
 - SYS-01 Build and reopen a software repository; cover UC-001..UC-008.

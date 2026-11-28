@@ -579,6 +579,15 @@ fn encode_operation(
                 write_object_id(writer, &recon.reconciled_target_version);
             }
         }
+        Operation::AdoptOntologyVersion {
+            expected_ontology_version,
+            new_ontology_version,
+        } => {
+            writer.write_array_header(3);
+            writer.write_uint(8);
+            write_object_id(writer, expected_ontology_version);
+            write_object_id(writer, new_ontology_version);
+        }
     }
     Ok(())
 }

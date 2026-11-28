@@ -746,6 +746,15 @@ pub enum OntologyCommands {
         /// Type ID (e.g. `kat.core/requirement` or `requirement`)
         type_id: String,
     },
+    /// Move the repository to this binary's core ontology version
+    ///
+    /// Stores the core ontology this binary defines (keeping the repository's
+    /// ontology identity) and publishes a single AdoptOntologyVersion change.
+    /// Refuses while a draft change transaction is open, and when existing
+    /// elements or relationships do not conform to the new version. Prints
+    /// "already current" and exits 0 when no upgrade is needed. Run kat record
+    /// afterwards to publish the change.
+    Upgrade,
 }
 
 #[derive(Subcommand, Debug)]

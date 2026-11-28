@@ -2571,7 +2571,7 @@ fn inspect_ontology_returns_built_in_core_ontology() {
 
     let summary = inspect_ontology(&repo).unwrap();
     assert_eq!(summary.element_types.len(), 7);
-    assert_eq!(summary.relationship_types.len(), 10);
+    assert_eq!(summary.relationship_types.len(), 11);
 
     // Deterministic ordering check (alphabetical by type_id)
     let elem_type_ids: Vec<&str> = summary
@@ -2601,6 +2601,7 @@ fn inspect_ontology_returns_built_in_core_ontology() {
         rel_type_ids,
         vec![
             "kat.core/addresses",
+            "kat.core/contributes-to",
             "kat.core/depends-on",
             "kat.core/derived-from",
             "kat.core/guides",
