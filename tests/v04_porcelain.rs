@@ -327,6 +327,7 @@ fn v04_porcelain_example_outside_kat_repository() {
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(stdout.contains("create_element"));
     assert!(stdout.contains("kat.core/requirement"));
+    assert!(stdout.contains("\"locator\""));
 }
 
 #[test]
@@ -357,8 +358,8 @@ fn v04_porcelain_example_template_is_valid_and_stageable() {
     let json: serde_json::Value =
         serde_json::from_str(&String::from_utf8(output.stdout).unwrap()).unwrap();
     assert_eq!(json["success"], true);
-    assert_eq!(json["data"]["claims_processed"], 3);
-    assert_eq!(json["data"]["operations_staged"], 3);
+    assert_eq!(json["data"]["claims_processed"], 5);
+    assert_eq!(json["data"]["operations_staged"], 5);
 }
 
 #[test]

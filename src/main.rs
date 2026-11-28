@@ -3899,10 +3899,23 @@ fn run_author(claims_file: Option<String>, example: bool, json: bool) -> ExitCod
                 "handle": "@imp-auth"
             },
             {
+                "kind": "create_element",
+                "type_id": "kat.core/artifact",
+                "title": "Auth module source",
+                "handle": "@art-auth",
+                "locator": "src/auth.rs"
+            },
+            {
                 "kind": "link_element",
                 "relationship_type_id": "kat.core/realizes",
                 "source_ref": "@imp-auth",
                 "target_ref": "@req-auth"
+            },
+            {
+                "kind": "link_element",
+                "relationship_type_id": "kat.core/represents",
+                "source_ref": "@art-auth",
+                "target_ref": "@imp-auth"
             }
         ]);
         println!("{}", serde_json::to_string_pretty(&template).unwrap());

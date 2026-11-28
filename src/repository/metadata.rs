@@ -92,7 +92,8 @@ pub enum MetadataError {
     /// The file is valid TOML but violates the metadata contract.
     Invalid(String),
     /// The repository is valid but requires explicit migration.
-    MigrationRequired(u32),
+    /// Carries the format version and the `.kat` directory it was read from.
+    MigrationRequired(u32, std::path::PathBuf),
 }
 
 impl RepositoryMetadata {
@@ -102,7 +103,11 @@ impl RepositoryMetadata {
         let table: toml::Table = toml::from_str(&text)?;
         let metadata = Self::from_table(&table)?;
         if metadata.format_version == LEGACY_FORMAT_VERSION {
-            return Err(MetadataError::MigrationRequired(metadata.format_version));
+            let kat_dir = path.parent().unwrap_or(path).to_path_buf();
+            return Err(MetadataError::MigrationRequired(
+                metadata.format_version,
+                kat_dir,
+            ));
         }
         Ok(metadata)
     }
@@ -217,9 +222,10 @@ impl std::fmt::Display for MetadataError {
             Self::Io(e0) => write!(f, "repository metadata I/O error: {e0}"),
             Self::Parse(e0) => write!(f, "repository metadata is not valid TOML: {e0}"),
             Self::Invalid(e0) => write!(f, "invalid repository metadata: {e0}"),
-            Self::MigrationRequired(version) => write!(
+            Self::MigrationRequired(version, kat_dir) => write!(
                 f,
-                "repository format {version} requires migration; run `kat migrate`"
+                "repository at {} uses format {version} and requires migration; run `kat migrate` in its project directory",
+                kat_dir.display()
             ),
         }
     }
@@ -356,7 +362,7 @@ mod tests {
 
         assert!(matches!(
             RepositoryMetadata::read(&path),
-            Err(MetadataError::MigrationRequired(1))
+            Err(MetadataError::MigrationRequired(1, _))
         ));
         assert_eq!(
             RepositoryMetadata::read_for_migration(&path)
