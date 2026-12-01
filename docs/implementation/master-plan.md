@@ -10,6 +10,8 @@ Status (v0.3): **complete and shipped as v0.3.1** — all five phases (17–21) 
 
 Toolchain: Rust **stable**, pinned via `rust-toolchain.toml` (`channel = "stable"`); it resolves to each host's default target on both Linux and Windows. Machine-local toolchain flavour is set with `rustup override` and is not committed.
 
+Status (v0.6): **planned** — consistency, speed, and weight refactor from the 2026-12-01 code-quality audit; see [v0.6/implementation-plan.md](v0.6/implementation-plan.md).
+
 ---
 
 ### v0.2 (Phases 11–16) — complete and frozen

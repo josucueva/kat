@@ -1,0 +1,79 @@
+# KAT v0.6 Implementation Plan
+
+## Status
+Planned. Theme: **consistency, speed, and weight** — no new user features. Source: the read-only code-quality audit of 2026-12-01 (CLI, change engine, query/validation, storage/remote, tests/build). v0.5's open items (SYS-02 publication after reconciliation, SYS-04..05, deployment proof) stay tracked in the [v0.5 plan](../v0.5/implementation-plan.md) and are not part of v0.6.
+
+Working rules are unchanged (`rules.md`): one step at a time, full gate before each commit (`cargo build`, `cargo test`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`), plan update and progress-log row per step, push only after approval. Each step is a pure refactor unless marked **behaviour**; refactor steps must not change CLI output, JSON, exit codes, or canonical bytes.
+
+## Progress Log
+| Phase | Commit | Notes |
+|---|---|---|
+
+## Pending decisions
+Steps marked with a decision ID wait for the user's choice.
+
+| ID | Question | Options |
+|---|---|---|
+| D1 | Where does full repository-integrity checking happen? Today `open_repository` decodes every element and relationship version on every command. | (a) keep on every open; (b) cheap open (accepted ref, state, ontology, change) and full sweep in `kat validate` / an explicit check |
+| D2 | Drop the v0.4 `AuthorClaimLegacy` JSON claim form? | (a) drop (JSON break for old claim files); (b) keep |
+| D3 | Type matching in `validate_repository_state` uses short names (`requirement` matches `foo/requirement`). | (a) exact `kat.core/...` everywhere (repos with bare names fail validation); (b) keep short-name matching but use it everywhere |
+| D4 | Which state do read commands (`validate`, `status`, `show`, `list`) use when a draft is open? | (a) accepted state, with an explicit `--draft`; (b) draft by default, like `check` |
+| D5 | Object store durability: one fsync and one read-back per object. | (a) keep; (b) batch fsync per change and skip read-back when our own rename succeeded |
+| D6 | Drop draft-session schema v1 support? | (a) drop; (b) keep |
+
+## Phase 0: Correctness fixes found by the audit
+- [ ] Step 0.1 **behaviour**: `unlink_element` on a missing relationship reports `RelationshipNotFound` (was `RelationshipAlreadyExists`, `author.rs:386`); invalid locators get `InvalidLocator` (was `MissingMaterialization`).
+- [ ] Step 0.2 **behaviour**: a commit rejected by `validate_repository_state` reports the violations (new `ChangeError::Validation`) instead of `EmptyDraftCommit` (`change.rs:3205`).
+- [ ] Step 0.3 **behaviour**: fail closed in `kat check` and accountability — no `.ok()` on `analyze_artifact_accountability` (`graph_quality.rs:260`), no zero-ID or invented "unknown" element fallbacks (`query.rs:1543, 2587, 2594`), no `Err(_) => continue` on decode errors in `show_element`.
+- [ ] Step 0.4 **behaviour** (D3): one type-matching rule shared by the writer and the validator; `validate_repository_state` reuses `ontology::validate_*`.
+- [ ] Step 0.5 **behaviour** (D4): one `read_open_draft` helper and one documented rule for which state each command reads; unreadable drafts handled the same everywhere.
+
+## Phase 1: Build weight and dead code
+- [ ] Step 1.1: add `[profile.dev] debug = "line-tables-only"` and `[profile.dev.package."*"] debug = false`; measure `target/` size and cold/incremental test build time before and after.
+- [ ] Step 1.2: delete `src/repository/workspace/test_git2_compile.rs`, `tests/test_git2.rs`, `scratch/test_git2.rs`, the unused `fake.rs` `next_id`, and both `decode_hex` copies (use `hex::decode`).
+- [ ] Step 1.3: gate `workspace/fake.rs` behind `cfg(any(test, feature = "test-support"))`.
+- [ ] Step 1.4: make `clap_complete`/`clap_mangen` optional behind an `assets` feature (`required-features` on `generate_assets`); add a test that regenerated assets match `generated/`.
+- [ ] Step 1.5: strip plan-step labels ("step 2.2", "Phase 3") and stale TODOs from doc comments.
+
+## Phase 2: Load once, decode once (performance)
+- [ ] Step 2.1: one `load_typed` (delete the copies in `open.rs`, `change.rs`, `validation/repository.rs`) and `KnowledgeElementVersion::title()` / property accessors replacing ~7 inline copies.
+- [ ] Step 2.2: `LoadedState` (state, element map, relationship index by source/target, staged overlay keyed by `ObjectId`) built once per command.
+- [ ] Step 2.3: `validate_repository_state`, graph quality, and `kat check` share one `LoadedState` (check decodes each object once).
+- [ ] Step 2.4: `repository_status` uses `LoadedState` instead of `show_element` per element; no second `open_repository`, one history walk.
+- [ ] Step 2.5: one artifact-accountability implementation over `(LoadedState, ops)` (merge `query.rs:1362` and `:2503`); relationships indexed by source; baseline history resolved in one walk.
+- [ ] Step 2.6: draft staging borrows state and caches the decoded ontology per session; `binary_search` on the sorted state instead of linear scans.
+- [ ] Step 2.7 (D1): cheap `open_repository`; full integrity sweep moves to the explicit check.
+- [ ] Step 2.8: workspace snapshot hashes the tree once per command; accountability reuses it.
+- [ ] Step 2.9 (D5): object-store write policy.
+- Evidence for the phase: a benchmark repository (N elements, R relationships, H revisions) with timed `status`, `check`, `list`, `commit` before and after.
+
+## Phase 3: Change engine simplification
+- [ ] Step 3.1: delete the per-kind `prepare_*_change_revision` / `persist_prepared_*` / `publish_persisted_*` chains and their ~21 types (no CLI callers); port tests to `publish_single_operation`; remove the `dummy_creation` in `commit_session_direct`.
+- [ ] Step 3.2: replace the `Validated*` wrappers with direct checks; one tail in `stage_operation_in_memory`.
+- [ ] Step 3.3: shared `require_active_element` / `replace_element_version` helpers for the `apply_*` functions; shared invariant helper for "base plus exactly one change" in `validation/invariant.rs`.
+- [ ] Step 3.4: `thiserror` for `ChangeError` / `PreconditionError`; `ChangeError::Session` and `::Resolve` instead of stringified `RefStoreError::Parse`; `QueryError::DraftSession`.
+- [ ] Step 3.5: `author.rs` — `validate_locator`, one error-mapping helper, one function per claim kind; (D2) legacy claim form; generic prefix resolution in `resolve.rs`.
+- [ ] Step 3.6 (D6): draft-session schema v1.
+
+## Phase 4: Storage and remote helpers
+- [ ] Step 4.1: one `write_atomic` / `write_new_synced` helper (≈13 open-coded sites) and one lock guard for ref-store locks.
+- [ ] Step 4.2: shared rate limiter and authorization-error status mapping for the Hub and Git HTTP servers; `io_other` / `From<git2::Error>` helpers in the Git backend.
+- [ ] Step 4.3: isolate v0.4 legacy metadata reading in `migration.rs`; split `reconcile_physical`, `create_snapshot`, `remote::fetch` into phases.
+
+## Phase 5: Thin, consistent CLI
+- [ ] Step 5.1: `open_or_fail` and one `emit_error` (merging `collaboration_error`, `remote::failure`, `fail_mutation`); one error code per class (`NotInRepository` vs `OpenFailed`); named exit codes (usage = 2).
+- [ ] Step 5.2: move draft/element-version lookups and workspace/backend assembly out of `main.rs` into the repository layer.
+- [ ] Step 5.3: split `main.rs` into `src/cli/commands/*` and presenters; `[[bin]] test = false`.
+- [ ] Step 5.4 **behaviour**: `--json` for `create`, `update`, `deprecate`, `supersede`, `link`, `unlink`, `account`, `init`, `migrate`.
+
+## Phase 6: Test suite
+- [ ] Step 6.1: `tests/common/mod.rs` (run kat, success/failure, JSON, init, mock revisions, ID builders) replacing per-file copies.
+- [ ] Step 6.2: consolidate integration tests into one `tests/it/` binary; measure build time and disk.
+- [ ] Step 6.3: remove overlap — `v04_porcelain.rs` vs `collaboration_json`/`record_cli`/`cli.rs`, `tests/change.rs` vs in-module tests; rename version-era tests.
+- [ ] Step 6.4: new CLI assertions use `--json` or stable error codes; human output covered by focused presentation tests.
+
+## Acceptance
+- All Phase 0 behaviour fixes covered by tests that failed before the fix.
+- Refactor steps: identical CLI/JSON output and canonical vectors; test count may drop only where Phase 6 removes duplicates, with the removal listed.
+- Benchmark repository shows `status` and `check` scaling linearly in N + R.
+- Release as `0.6.0` (Cargo version bump) after all phases.
