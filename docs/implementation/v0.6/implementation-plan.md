@@ -9,7 +9,7 @@ Working rules are unchanged (`rules.md`): one step at a time, full gate before e
 | Phase | Commit | Notes |
 |---|---|---|
 | Phase 0.1 | `0006c7f` | unlink of a missing relationship reports RelationshipNotFound; invalid locators report new InvalidLocator (MissingMaterialization removed, was only used for locators); one validate_locator. Test: author::tests::unlink_missing_relationship_and_bad_locator_report_precise_errors. |
-| Phase 0.2 | `pending` | commit rejected by validate_repository_state returns new ChangeError::Validation(violations), Display lists each violation (CLI prints it via err.to_string()); EmptyDraftCommit now only for truly empty drafts. Test: tests/change.rs commit_rejected_by_validation_reports_violations_not_empty_draft. |
+| Phase 0.2 | `09ac200` | commit rejected by validate_repository_state returns new ChangeError::Validation(violations), Display lists each violation (CLI prints it via err.to_string()); EmptyDraftCommit now only for truly empty drafts. Test: tests/change.rs commit_rejected_by_validation_reports_violations_not_empty_draft. |
 
 ## Pending decisions
 Steps marked with a decision ID wait for the user's choice.
