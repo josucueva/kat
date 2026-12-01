@@ -11,7 +11,7 @@ Working rules are unchanged (`rules.md`): one step at a time, full gate before e
 
 ## Pending decisions
 Steps marked with a decision ID wait for the user's choice.
-| Phase 0.1 | `pending` | unlink of a missing relationship reports RelationshipNotFound; invalid locators report new InvalidLocator (MissingMaterialization removed, was only used for locators); one validate_locator. Test: author::tests::unlink_missing_relationship_and_bad_locator_report_precise_errors. |
+| Phase 0.1 | `0006c7f` | unlink of a missing relationship reports RelationshipNotFound; invalid locators report new InvalidLocator (MissingMaterialization removed, was only used for locators); one validate_locator. Test: author::tests::unlink_missing_relationship_and_bad_locator_report_precise_errors. |
 
 | ID | Question | Options |
 |---|---|---|
