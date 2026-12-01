@@ -21,6 +21,8 @@ Steps marked with a decision ID wait for the user's choice.
 | D5 | Object store durability: one fsync and one read-back per object. | (a) keep; (b) batch fsync per change and skip read-back when our own rename succeeded |
 | D6 | Drop draft-session schema v1 support? | (a) drop; (b) keep |
 
+Decided 2026-12-01: **D1 (b)** cheap open, full sweep in `kat validate`; **D2 (a)** drop the legacy claim form; **D3 (a)** exact type names everywhere; **D4 (a)** read commands use the accepted state, `kat check` keeps checking the draft, `--draft` where useful; **D5 (b)** batch fsync per change, no read-back of our own writes; **D6 (b)** keep draft schema v1.
+
 ## Phase 0: Correctness fixes found by the audit
 - [ ] Step 0.1 **behaviour**: `unlink_element` on a missing relationship reports `RelationshipNotFound` (was `RelationshipAlreadyExists`, `author.rs:386`); invalid locators get `InvalidLocator` (was `MissingMaterialization`).
 - [ ] Step 0.2 **behaviour**: a commit rejected by `validate_repository_state` reports the violations (new `ChangeError::Validation`) instead of `EmptyDraftCommit` (`change.rs:3205`).
@@ -53,7 +55,7 @@ Steps marked with a decision ID wait for the user's choice.
 - [ ] Step 3.3: shared `require_active_element` / `replace_element_version` helpers for the `apply_*` functions; shared invariant helper for "base plus exactly one change" in `validation/invariant.rs`.
 - [ ] Step 3.4: `thiserror` for `ChangeError` / `PreconditionError`; `ChangeError::Session` and `::Resolve` instead of stringified `RefStoreError::Parse`; `QueryError::DraftSession`.
 - [ ] Step 3.5: `author.rs` — `validate_locator`, one error-mapping helper, one function per claim kind; (D2) legacy claim form; generic prefix resolution in `resolve.rs`.
-- [ ] Step 3.6 (D6): draft-session schema v1.
+- [x] Step 3.6 (D6): draft-session schema v1 — decided to keep; no change.
 
 ## Phase 4: Storage and remote helpers
 - [ ] Step 4.1: one `write_atomic` / `write_new_synced` helper (≈13 open-coded sites) and one lock guard for ref-store locks.
