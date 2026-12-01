@@ -9,6 +9,7 @@ Working rules are unchanged (`rules.md`): one step at a time, full gate before e
 | Phase | Commit | Notes |
 |---|---|---|
 | Phase 0.1 | `0006c7f` | unlink of a missing relationship reports RelationshipNotFound; invalid locators report new InvalidLocator (MissingMaterialization removed, was only used for locators); one validate_locator. Test: author::tests::unlink_missing_relationship_and_bad_locator_report_precise_errors. |
+| Phase 0.2 | `pending` | commit rejected by validate_repository_state returns new ChangeError::Validation(violations), Display lists each violation (CLI prints it via err.to_string()); EmptyDraftCommit now only for truly empty drafts. Test: tests/change.rs commit_rejected_by_validation_reports_violations_not_empty_draft. |
 
 ## Pending decisions
 Steps marked with a decision ID wait for the user's choice.
@@ -26,7 +27,7 @@ Decided 2026-12-01: **D1 (b)** cheap open, full sweep in `kat validate`; **D2 (a
 
 ## Phase 0: Correctness fixes found by the audit
 - [x] Step 0.1 **behaviour**: `unlink_element` on a missing relationship reports `RelationshipNotFound` (was `RelationshipAlreadyExists`, `author.rs:386`); invalid locators get `InvalidLocator` (was `MissingMaterialization`).
-- [ ] Step 0.2 **behaviour**: a commit rejected by `validate_repository_state` reports the violations (new `ChangeError::Validation`) instead of `EmptyDraftCommit` (`change.rs:3205`).
+- [x] Step 0.2 **behaviour**: a commit rejected by `validate_repository_state` reports the violations (new `ChangeError::Validation`) instead of `EmptyDraftCommit` (`change.rs:3205`).
 - [ ] Step 0.3 **behaviour**: fail closed in `kat check` and accountability — no `.ok()` on `analyze_artifact_accountability` (`graph_quality.rs:260`), no zero-ID or invented "unknown" element fallbacks (`query.rs:1543, 2587, 2594`), no `Err(_) => continue` on decode errors in `show_element`.
 - [ ] Step 0.4 **behaviour** (D3): one type-matching rule shared by the writer and the validator; `validate_repository_state` reuses `ontology::validate_*`.
 - [ ] Step 0.5 **behaviour** (D4): one `read_open_draft` helper and one documented rule for which state each command reads; unreadable drafts handled the same everywhere.

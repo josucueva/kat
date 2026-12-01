@@ -5472,3 +5472,52 @@ fn draft_candidate_accountability_preview_cases_a_b_c_d() {
 
     kat::repository::abort_draft_session(root).unwrap();
 }
+
+#[test]
+fn commit_rejected_by_validation_reports_violations_not_empty_draft() {
+    use kat::repository::author::{AuthorClaim, compile_and_stage_claims};
+    use kat::repository::change::{ChangeError, commit_session_direct};
+    use kat::repository::init::init_repository;
+    use kat::repository::open::open_repository;
+    use kat::repository::session::read_draft_session;
+
+    let temp = tempfile::tempdir().unwrap();
+    init_repository(temp.path()).unwrap();
+    let repository = open_repository(temp.path()).unwrap();
+    let create = |t: &str, h: &str| AuthorClaim::CreateElement {
+        type_id: t.to_string(),
+        title: h.to_string(),
+        description: None,
+        handle: Some(h.to_string()),
+        locator: None,
+    };
+    compile_and_stage_claims(
+        &repository,
+        &[
+            create("kat.core/requirement", "@r"),
+            create("kat.core/implementation", "@i"),
+            AuthorClaim::LinkElement {
+                source_ref: "@i".to_string(),
+                relationship_type_id: "kat.core/realizes".to_string(),
+                target_ref: "@r".to_string(),
+            },
+        ],
+    )
+    .unwrap();
+    // Corrupt the candidate: drop the link target from the working state.
+    let mut session = read_draft_session(temp.path()).unwrap();
+    let rel = &session.staged_relationship_versions[0];
+    let target = rel.target_element_id;
+    session
+        .working_state
+        .elements
+        .retain(|e| e.element_id != target);
+
+    let err = commit_session_direct(&repository, &session).unwrap_err();
+    let ChangeError::Validation(violations) = &err else {
+        panic!("expected Validation, got {err}");
+    };
+    assert!(!violations.is_empty());
+    assert!(err.to_string().contains(&violations[0].message));
+    assert!(!err.to_string().contains("zero staged operations"));
+}

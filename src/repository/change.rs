@@ -175,6 +175,8 @@ pub enum ChangeError {
     Ontology(OntologyError),
     /// The candidate violates a semantic repository invariant.
     Invariant(InvariantError),
+    /// The candidate state failed whole-repository validation; carries the violations.
+    Validation(Vec<crate::repository::validation::repository::ValidationViolation>),
     /// The application input contained a duplicate canonical property key.
     DuplicatePropertyKey(String),
     /// Multi-operation batch staging failed at index k.
@@ -3201,9 +3203,7 @@ pub fn commit_session_direct(
         &session.staged_relationship_versions,
     )?;
     if !report.violations.is_empty() {
-        return Err(ChangeError::Precondition(
-            PreconditionError::EmptyDraftCommit,
-        ));
+        return Err(ChangeError::Validation(report.violations));
     }
 
     // Derive publication workflow reference resolutions
@@ -3505,6 +3505,13 @@ impl std::fmt::Display for ChangeError {
             Self::Precondition(e0) => write!(f, "precondition violated: {e0}"),
             Self::Ontology(e0) => write!(f, "ontology conformance error: {e0}"),
             Self::Invariant(e0) => write!(f, "invariant violated: {e0}"),
+            Self::Validation(violations) => {
+                write!(f, "candidate state failed validation:")?;
+                for v in violations {
+                    write!(f, "\n  - {}", v.message)?;
+                }
+                Ok(())
+            }
             Self::DuplicatePropertyKey(e0) => write!(f, "duplicate property key: {e0}"),
             Self::BatchStagingFailed { index, cause, .. } => {
                 write!(f, "batch staging failed at index {index}: {cause}")
