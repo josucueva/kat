@@ -104,8 +104,8 @@ pub enum PreconditionError {
     },
     /// No active draft session was found.
     DraftNotFound,
-    /// The physical locator provided could not be resolved to a valid workspace materialization.
-    MissingMaterialization(String),
+    /// The artifact locator is not a valid repository-relative path.
+    InvalidLocator(String),
     /// Attempted to commit a draft change transaction with no staged operations.
     EmptyDraftCommit,
     /// The loaded relationship object's ID does not match the requested relationship ID.
@@ -3432,8 +3432,11 @@ impl std::fmt::Display for PreconditionError {
                 f,
                 "no open draft change transaction found at .kat/work/change/session.json"
             ),
-            Self::MissingMaterialization(e0) => {
-                write!(f, "missing materialization for locator '{e0}'")
+            Self::InvalidLocator(e0) => {
+                write!(
+                    f,
+                    "invalid locator '{e0}': must be relative and must not start with '.kat' or contain '..'"
+                )
             }
             Self::EmptyDraftCommit => write!(
                 f,

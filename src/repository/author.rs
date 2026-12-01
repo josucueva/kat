@@ -320,16 +320,7 @@ pub fn compile_and_stage_claims(
                 }
                 if let Some(loc) = locator.as_ref() {
                     // Validate locator format but DO NOT require existence
-                    if loc.starts_with(".kat")
-                        || loc.contains("..")
-                        || std::path::Path::new(loc).is_absolute()
-                    {
-                        return Err(ChangeError::Precondition(
-                            crate::repository::change::PreconditionError::MissingMaterialization(
-                                loc.clone(),
-                            ),
-                        ));
-                    }
+                    validate_locator(loc)?;
                     properties.push((
                         PROPERTY_ARTIFACT_LOCATOR.to_string(),
                         PropertyValue::Text(loc.clone()),
@@ -383,7 +374,7 @@ pub fn compile_and_stage_claims(
                     .find(|r| r.relationship_id == relationship_id)
                     .ok_or_else(|| {
                         ChangeError::Precondition(
-                            crate::repository::change::PreconditionError::RelationshipAlreadyExists(
+                            crate::repository::change::PreconditionError::RelationshipNotFound(
                                 relationship_id,
                             ),
                         )
@@ -419,16 +410,7 @@ pub fn compile_and_stage_claims(
                             )
                         })?;
                     // Validate locator format but DO NOT require existence
-                    if artifact_path.starts_with(".kat")
-                        || artifact_path.contains("..")
-                        || std::path::Path::new(&artifact_path).is_absolute()
-                    {
-                        return Err(ChangeError::Precondition(
-                            crate::repository::change::PreconditionError::MissingMaterialization(
-                                artifact_path.clone(),
-                            ),
-                        ));
-                    }
+                    validate_locator(artifact_path)?;
                     let properties = vec![(
                         PROPERTY_ARTIFACT_LOCATOR.to_string(),
                         PropertyValue::Text(artifact_path.clone()),
@@ -479,16 +461,7 @@ pub fn compile_and_stage_claims(
                 }
                 if let Some(loc) = locator.as_ref() {
                     // Validate locator format but DO NOT require existence
-                    if loc.starts_with(".kat")
-                        || loc.contains("..")
-                        || std::path::Path::new(loc).is_absolute()
-                    {
-                        return Err(ChangeError::Precondition(
-                            crate::repository::change::PreconditionError::MissingMaterialization(
-                                loc.clone(),
-                            ),
-                        ));
-                    }
+                    validate_locator(loc)?;
                     properties.push((
                         PROPERTY_ARTIFACT_LOCATOR.to_string(),
                         PropertyValue::Text(loc.clone()),
@@ -609,11 +582,26 @@ pub fn compile_and_stage_claims(
     })
 }
 
+/// Locator syntax check (existence is not required): no `.kat`, `..`, or absolute paths.
+fn validate_locator(locator: &str) -> Result<(), ChangeError> {
+    if locator.starts_with(".kat")
+        || locator.contains("..")
+        || std::path::Path::new(locator).is_absolute()
+    {
+        return Err(ChangeError::Precondition(
+            crate::repository::change::PreconditionError::InvalidLocator(locator.to_string()),
+        ));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::repository::change::PreconditionError;
     use crate::repository::init::init_repository;
     use crate::repository::open::open_repository;
+    use crate::repository::session::abort_draft_session;
 
     #[test]
     fn compile_and_stage_claims_creates_elements_and_links_with_handles() {
@@ -648,5 +636,60 @@ mod tests {
         assert_eq!(result.operations_staged, 3);
         assert!(result.workflow_references.contains_key("@req-auth"));
         assert!(result.workflow_references.contains_key("@imp-auth"));
+    }
+
+    #[test]
+    fn unlink_missing_relationship_and_bad_locator_report_precise_errors() {
+        let temp = tempfile::tempdir().unwrap();
+        init_repository(temp.path()).unwrap();
+        let repository = open_repository(temp.path()).unwrap();
+        let create = |t: &str, h: &str| AuthorClaim::CreateElement {
+            type_id: t.to_string(),
+            title: h.to_string(),
+            description: None,
+            handle: Some(h.to_string()),
+            locator: None,
+        };
+        compile_and_stage_claims(
+            &repository,
+            &[
+                create("kat.core/requirement", "@r"),
+                create("kat.core/implementation", "@i"),
+                AuthorClaim::LinkElement {
+                    source_ref: "@i".to_string(),
+                    relationship_type_id: "kat.core/realizes".to_string(),
+                    target_ref: "@r".to_string(),
+                },
+            ],
+        )
+        .unwrap();
+        let session = read_draft_session(temp.path()).unwrap();
+        let rel = session.working_state.relationships[0].relationship_id;
+        crate::repository::change::commit_session_direct(&repository, &session).unwrap();
+        abort_draft_session(temp.path()).unwrap();
+
+        let unlink = [AuthorClaim::UnlinkElement {
+            relationship_ref: rel.to_string(),
+        }];
+        compile_and_stage_claims(&repository, &unlink).unwrap();
+        // The draft already unlinked it, so it is missing from the working state.
+        let err = compile_and_stage_claims(&repository, &unlink).unwrap_err();
+        assert!(matches!(
+            err,
+            ChangeError::Precondition(PreconditionError::RelationshipNotFound(id)) if id == rel
+        ));
+
+        let bad = [AuthorClaim::CreateElement {
+            type_id: "kat.core/requirement".to_string(),
+            title: "b".to_string(),
+            description: None,
+            handle: None,
+            locator: Some("../x".to_string()),
+        }];
+        let err = compile_and_stage_claims(&repository, &bad).unwrap_err();
+        assert!(matches!(
+            err,
+            ChangeError::Precondition(PreconditionError::InvalidLocator(l)) if l == "../x"
+        ));
     }
 }

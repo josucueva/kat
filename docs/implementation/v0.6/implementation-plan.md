@@ -11,6 +11,7 @@ Working rules are unchanged (`rules.md`): one step at a time, full gate before e
 
 ## Pending decisions
 Steps marked with a decision ID wait for the user's choice.
+| Phase 0.1 | `pending` | unlink of a missing relationship reports RelationshipNotFound; invalid locators report new InvalidLocator (MissingMaterialization removed, was only used for locators); one validate_locator. Test: author::tests::unlink_missing_relationship_and_bad_locator_report_precise_errors. |
 
 | ID | Question | Options |
 |---|---|---|
@@ -24,7 +25,7 @@ Steps marked with a decision ID wait for the user's choice.
 Decided 2026-12-01: **D1 (b)** cheap open, full sweep in `kat validate`; **D2 (a)** drop the legacy claim form; **D3 (a)** exact type names everywhere; **D4 (a)** read commands use the accepted state, `kat check` keeps checking the draft, `--draft` where useful; **D5 (b)** batch fsync per change, no read-back of our own writes; **D6 (b)** keep draft schema v1.
 
 ## Phase 0: Correctness fixes found by the audit
-- [ ] Step 0.1 **behaviour**: `unlink_element` on a missing relationship reports `RelationshipNotFound` (was `RelationshipAlreadyExists`, `author.rs:386`); invalid locators get `InvalidLocator` (was `MissingMaterialization`).
+- [x] Step 0.1 **behaviour**: `unlink_element` on a missing relationship reports `RelationshipNotFound` (was `RelationshipAlreadyExists`, `author.rs:386`); invalid locators get `InvalidLocator` (was `MissingMaterialization`).
 - [ ] Step 0.2 **behaviour**: a commit rejected by `validate_repository_state` reports the violations (new `ChangeError::Validation`) instead of `EmptyDraftCommit` (`change.rs:3205`).
 - [ ] Step 0.3 **behaviour**: fail closed in `kat check` and accountability — no `.ok()` on `analyze_artifact_accountability` (`graph_quality.rs:260`), no zero-ID or invented "unknown" element fallbacks (`query.rs:1543, 2587, 2594`), no `Err(_) => continue` on decode errors in `show_element`.
 - [ ] Step 0.4 **behaviour** (D3): one type-matching rule shared by the writer and the validator; `validate_repository_state` reuses `ontology::validate_*`.
