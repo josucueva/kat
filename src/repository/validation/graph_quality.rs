@@ -257,7 +257,7 @@ pub fn run_check(
         validate_repository_state(store, state, staged_elements, staged_relationships)?;
     let repository_clean = mechanical_validation.violations.is_empty();
     let graph_quality = analyze_graph_quality(store, state, staged_elements, staged_relationships)?;
-    let artifact_accountability = analyze_artifact_accountability(repository, context).ok();
+    let artifact_accountability = Some(analyze_artifact_accountability(repository, context)?);
 
     Ok(CheckReport {
         repository_clean,
@@ -282,5 +282,54 @@ mod tests {
         let report = run_check(&opened, None).unwrap();
         assert!(report.repository_clean);
         assert_eq!(report.graph_quality.total_findings, 0);
+    }
+
+    #[test]
+    fn run_check_fails_when_accountability_cannot_read_history() {
+        use crate::repository::author::{AuthorClaim, compile_and_stage_claims};
+        use crate::repository::change::commit_draft_session;
+
+        let dir = tempfile::tempdir().unwrap();
+        init_repository(dir.path()).unwrap();
+        let repo = crate::repository::open::open_repository(dir.path()).unwrap();
+        let create = |t: &str, h: &str| AuthorClaim::CreateElement {
+            type_id: t.to_string(),
+            title: h.to_string(),
+            description: None,
+            handle: Some(h.to_string()),
+            locator: None,
+        };
+        compile_and_stage_claims(
+            &repo,
+            &[
+                create("kat.core/implementation", "@r"),
+                create("kat.core/artifact", "@a"),
+                AuthorClaim::LinkElement {
+                    source_ref: "@a".to_string(),
+                    relationship_type_id: "kat.core/represents".to_string(),
+                    target_ref: "@r".to_string(),
+                },
+            ],
+        )
+        .unwrap();
+        commit_draft_session(&repo).unwrap();
+        compile_and_stage_claims(&repo, &[create("kat.core/requirement", "@r2")]).unwrap();
+        commit_draft_session(&repo).unwrap();
+        assert!(
+            run_check(&repo, None)
+                .unwrap()
+                .artifact_accountability
+                .is_some()
+        );
+
+        // Remove the oldest ChangeRevision: only accountability walks history.
+        let oldest = crate::repository::query::history(&repo)
+            .unwrap()
+            .pop()
+            .unwrap()
+            .revision_id;
+        std::fs::remove_file(dir.path().join(".kat/objects").join(oldest.to_string())).unwrap();
+
+        assert!(run_check(&repo, None).is_err());
     }
 }

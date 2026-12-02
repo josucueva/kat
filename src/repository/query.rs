@@ -406,6 +406,8 @@ pub enum QueryError {
     },
     /// The specified max_depth parameter is invalid (must be >= 1).
     InvalidMaxDepth(usize),
+    /// A staged object failed to encode while its identity was derived.
+    Encoding(crate::encoding::validate::CanonicalStructureError),
 }
 
 /// Detailed view of a single relationship attached to an element.
@@ -535,12 +537,11 @@ pub fn show_element(
             repository.object_store(),
             rel_entry.version,
             ObjectKind::RelationshipVersion,
-        ) {
-            Ok(obj) => match obj.payload {
-                CanonicalPayload::RelationshipVersion(v) => v,
-                _ => continue,
-            },
-            Err(_) => continue,
+        )?
+        .payload
+        {
+            CanonicalPayload::RelationshipVersion(v) => v,
+            _ => unreachable!("kind verified by load_typed"),
         };
 
         if rel_ver.target_element_id == element_id {
@@ -1417,17 +1418,13 @@ pub fn analyze_artifact_accountability(
                     v.clone(),
                 ),
             };
-            if let Ok(id) = canonical_object_id(&obj) {
-                staged_elements_map.insert(id, v.clone());
-            }
+            staged_elements_map.insert(canonical_object_id(&obj)?, v.clone());
         }
         for v in &session.staged_relationship_versions {
             let obj = crate::encoding::object::CanonicalObject {
                 payload: crate::encoding::object::CanonicalPayload::RelationshipVersion(v.clone()),
             };
-            if let Ok(id) = canonical_object_id(&obj) {
-                staged_relationships_map.insert(id, v.clone());
-            }
+            staged_relationships_map.insert(canonical_object_id(&obj)?, v.clone());
         }
     }
 
@@ -1540,17 +1537,9 @@ pub fn analyze_artifact_accountability(
                 .iter()
                 .find(|e| e.element_id == rel_version.target_element_id)
                 .map(|e| e.version)
-                .unwrap_or(ObjectId::from_bytes([0; 32]));
+                .ok_or(QueryError::ElementNotFound(rel_version.target_element_id))?;
 
-            let target_el_version =
-                get_element_version(&current_target_version).unwrap_or_else(|_| {
-                    crate::domain::element::KnowledgeElementVersion {
-                        element_id: rel_version.target_element_id,
-                        type_id: "unknown".to_string(),
-                        lifecycle: Lifecycle::Deprecated,
-                        properties: Vec::new(),
-                    }
-                });
+            let target_el_version = get_element_version(&current_target_version)?;
 
             let current_version = current_target_version;
 
@@ -2234,82 +2223,62 @@ pub struct DraftSessionView {
     pub accountability_reconciled_in_draft: usize,
 }
 
+fn text_title(v: &KnowledgeElementVersion) -> Option<String> {
+    v.properties.iter().find_map(|(k, val)| match val {
+        PropertyValue::Text(t) if k == "title" => Some(t.clone()),
+        _ => None,
+    })
+}
+
+/// Resolves a staged-or-stored element version into `(element_id, type_id, title)`.
 fn get_element_version_info(
     store: &ObjectStore,
     session: &crate::repository::session::DraftSession,
     version_id: ObjectId,
-) -> (Option<String>, String, Option<String>) {
-    if let Some(v) = session.staged_element_versions.iter().find(|e| {
-        canonical_object_id(&CanonicalObject {
-            payload: CanonicalPayload::KnowledgeElementVersion((*e).clone()),
-        })
-        .map(|id| id == version_id)
-        .unwrap_or(false)
-    }) {
-        let title = v.properties.iter().find_map(|(k, val)| {
-            if k == "title" {
-                if let PropertyValue::Text(t) = val {
-                    Some(t.clone())
-                } else {
-                    None
-                }
-            } else {
-                None
-            }
-        });
-        return (Some(v.element_id.to_string()), v.type_id.clone(), title);
+) -> Result<(ElementId, String, Option<String>), QueryError> {
+    for v in &session.staged_element_versions {
+        let id = canonical_object_id(&CanonicalObject {
+            payload: CanonicalPayload::KnowledgeElementVersion(v.clone()),
+        })?;
+        if id == version_id {
+            return Ok((v.element_id, v.type_id.clone(), text_title(v)));
+        }
     }
-
-    if let Ok(obj) = load_typed(store, version_id, ObjectKind::KnowledgeElementVersion)
-        && let CanonicalPayload::KnowledgeElementVersion(v) = obj.payload
-    {
-        let title = v.properties.iter().find_map(|(k, val)| {
-            if k == "title" {
-                if let PropertyValue::Text(t) = val {
-                    Some(t.clone())
-                } else {
-                    None
-                }
-            } else {
-                None
-            }
-        });
-        return (Some(v.element_id.to_string()), v.type_id, title);
+    match load_typed(store, version_id, ObjectKind::KnowledgeElementVersion)?.payload {
+        CanonicalPayload::KnowledgeElementVersion(v) => {
+            let title = text_title(&v);
+            Ok((v.element_id, v.type_id, title))
+        }
+        _ => unreachable!("kind verified by load_typed"),
     }
-
-    (None, "unknown".to_string(), None)
 }
 
+/// Resolves a staged-or-stored relationship version into `(type, source, target)`.
 fn get_relationship_version_info(
     store: &ObjectStore,
     session: &crate::repository::session::DraftSession,
     version_id: ObjectId,
-) -> (String, Option<String>, Option<String>) {
-    if let Some(v) = session.staged_relationship_versions.iter().find(|r| {
-        canonical_object_id(&CanonicalObject {
-            payload: CanonicalPayload::RelationshipVersion((*r).clone()),
-        })
-        .map(|id| id == version_id)
-        .unwrap_or(false)
-    }) {
-        return (
-            v.relationship_type.clone(),
-            Some(v.source_element_id.to_string()),
-            Some(v.target_element_id.to_string()),
-        );
+) -> Result<(String, ElementId, ElementId), QueryError> {
+    for v in &session.staged_relationship_versions {
+        let id = canonical_object_id(&CanonicalObject {
+            payload: CanonicalPayload::RelationshipVersion(v.clone()),
+        })?;
+        if id == version_id {
+            return Ok((
+                v.relationship_type.clone(),
+                v.source_element_id,
+                v.target_element_id,
+            ));
+        }
     }
-
-    if let Ok(obj) = load_typed(store, version_id, ObjectKind::RelationshipVersion)
-        && let CanonicalPayload::RelationshipVersion(v) = obj.payload
-    {
-        return (
+    match load_typed(store, version_id, ObjectKind::RelationshipVersion)?.payload {
+        CanonicalPayload::RelationshipVersion(v) => Ok((
             v.relationship_type,
-            Some(v.source_element_id.to_string()),
-            Some(v.target_element_id.to_string()),
-        );
+            v.source_element_id,
+            v.target_element_id,
+        )),
+        _ => unreachable!("kind verified by load_typed"),
     }
-
-    ("unknown".to_string(), None, None)
 }
 
 /// Inspects an active open draft change session, returning detailed session metadata,
@@ -2349,13 +2318,13 @@ pub fn inspect_draft_session(
             Operation::CreateElement { new_version } => {
                 effect.elements_created += 1;
                 let (elem_id, type_id, title) =
-                    get_element_version_info(store, &session, *new_version);
+                    get_element_version_info(store, &session, *new_version)?;
                 let short_type = type_id.rsplit('/').next().unwrap_or(&type_id);
                 let title_str = title.as_deref().unwrap_or("-");
                 staged_operations.push(StagedOperationDetail {
                     index,
                     operation_kind: "CreateElement".to_string(),
-                    target_id: elem_id.unwrap_or_default(),
+                    target_id: elem_id.to_string(),
                     title: title.clone(),
                     summary: format!("[{short_type}] \"{title_str}\""),
                 });
@@ -2366,7 +2335,7 @@ pub fn inspect_draft_session(
                 ..
             } => {
                 effect.elements_updated += 1;
-                let (_, type_id, title) = get_element_version_info(store, &session, *new_version);
+                let (_, type_id, title) = get_element_version_info(store, &session, *new_version)?;
                 let short_type = type_id.rsplit('/').next().unwrap_or(&type_id);
                 let title_str = title.as_deref().unwrap_or("-");
                 staged_operations.push(StagedOperationDetail {
@@ -2383,7 +2352,7 @@ pub fn inspect_draft_session(
                 ..
             } => {
                 effect.elements_deprecated += 1;
-                let (_, type_id, title) = get_element_version_info(store, &session, *new_version);
+                let (_, type_id, title) = get_element_version_info(store, &session, *new_version)?;
                 let short_type = type_id.rsplit('/').next().unwrap_or(&type_id);
                 let title_str = title.as_deref().unwrap_or("-");
                 staged_operations.push(StagedOperationDetail {
@@ -2414,18 +2383,14 @@ pub fn inspect_draft_session(
             } => {
                 effect.relationships_created += 1;
                 let (rel_type, src, tgt) =
-                    get_relationship_version_info(store, &session, *new_relationship_version);
+                    get_relationship_version_info(store, &session, *new_relationship_version)?;
                 let short_rel = rel_type.rsplit('/').next().unwrap_or(&rel_type);
                 staged_operations.push(StagedOperationDetail {
                     index,
                     operation_kind: "LinkKnowledgeElements".to_string(),
-                    target_id: src.clone().unwrap_or_default(),
+                    target_id: src.to_string(),
                     title: None,
-                    summary: format!(
-                        "[{short_rel}] {} -> {}",
-                        src.as_deref().unwrap_or("-"),
-                        tgt.as_deref().unwrap_or("-")
-                    ),
+                    summary: format!("[{short_rel}] {src} -> {tgt}"),
                 });
             }
             Operation::Unlink {
@@ -2496,8 +2461,6 @@ pub fn inspect_draft_session(
     }))
 }
 
-use std::str::FromStr;
-
 /// Evaluates artifact accountability against a candidate draft session's `working_state`
 /// and sequential staged operations.
 pub fn analyze_candidate_artifact_accountability(
@@ -2509,7 +2472,7 @@ pub fn analyze_candidate_artifact_accountability(
     let mut candidate_elements: std::collections::HashMap<ElementId, (String, ObjectId)> =
         std::collections::HashMap::new();
     for entry in &session.working_state.elements {
-        let (_, type_id, _) = get_element_version_info(store, session, entry.version);
+        let (_, type_id, _) = get_element_version_info(store, session, entry.version)?;
         candidate_elements.insert(entry.element_id, (type_id, entry.version));
     }
 
@@ -2518,28 +2481,35 @@ pub fn analyze_candidate_artifact_accountability(
         (String, ElementId, ElementId, ObjectId),
     > = std::collections::HashMap::new();
     for entry in &session.working_state.relationships {
-        let (rel_type, src_opt, tgt_opt) =
-            get_relationship_version_info(store, session, entry.version);
-        if let (Some(src_str), Some(tgt_str)) = (src_opt, tgt_opt)
-            && let (Ok(src_id), Ok(tgt_id)) =
-                (ElementId::from_str(&src_str), ElementId::from_str(&tgt_str))
-        {
-            candidate_relationships.insert(
-                entry.relationship_id,
-                (rel_type, src_id, tgt_id, entry.version),
-            );
-        }
+        let (rel_type, src_id, tgt_id) =
+            get_relationship_version_info(store, session, entry.version)?;
+        candidate_relationships.insert(
+            entry.relationship_id,
+            (rel_type, src_id, tgt_id, entry.version),
+        );
     }
 
     let mut effective_baselines: std::collections::HashMap<RelationshipId, ObjectId> =
         std::collections::HashMap::new();
     for (&rel_id, (_, _, tgt_id, _)) in &candidate_relationships {
-        if let Ok(base_ver) =
-            resolve_relationship_baseline_version(repository, rel_id, *tgt_id, &session.operations)
-        {
-            effective_baselines.insert(rel_id, base_ver);
-        } else if let Some((_, tgt_ver)) = candidate_elements.get(tgt_id) {
-            effective_baselines.insert(rel_id, *tgt_ver);
+        match resolve_relationship_baseline_version(
+            repository,
+            rel_id,
+            *tgt_id,
+            &session.operations,
+        ) {
+            Ok(base_ver) => {
+                effective_baselines.insert(rel_id, base_ver);
+            }
+            // A relationship introduced by this draft has no history yet: its
+            // baseline is the target version the draft sees.
+            Err(QueryError::ElementNotFound(_)) => {
+                let (_, tgt_ver) = candidate_elements
+                    .get(tgt_id)
+                    .ok_or(QueryError::ElementNotFound(*tgt_id))?;
+                effective_baselines.insert(rel_id, *tgt_ver);
+            }
+            Err(error) => return Err(error),
         }
     }
 
@@ -2562,7 +2532,7 @@ pub fn analyze_candidate_artifact_accountability(
             continue;
         }
 
-        let (_, _, title) = get_element_version_info(store, session, *ver_id);
+        let (_, _, title) = get_element_version_info(store, session, *ver_id)?;
 
         let mut baselines = Vec::new();
         let mut has_stale = false;
@@ -2580,18 +2550,14 @@ pub fn analyze_candidate_artifact_accountability(
 
             has_accountability_rel = true;
 
-            let (tgt_type_id, current_tgt_ver) = match candidate_elements.get(tgt_id) {
-                Some((t, v)) => (t.clone(), *v),
-                None => {
-                    has_stale = true;
-                    ("unknown".to_string(), ObjectId::from_bytes([0; 32]))
-                }
-            };
+            let (tgt_type_id, current_tgt_ver) = candidate_elements
+                .get(tgt_id)
+                .map(|(t, v)| (t.clone(), *v))
+                .ok_or(QueryError::ElementNotFound(*tgt_id))?;
 
-            let recorded_baseline = effective_baselines
+            let recorded_baseline = *effective_baselines
                 .get(&rel_id)
-                .copied()
-                .unwrap_or(ObjectId::from_bytes([0; 32]));
+                .ok_or(QueryError::ElementNotFound(*tgt_id))?;
             let is_stale = recorded_baseline != current_tgt_ver;
 
             if is_stale {
@@ -2935,6 +2901,7 @@ impl std::fmt::Display for QueryError {
             Self::ObjectStore(e0) => write!(f, "object store error: {e0}"),
             Self::MissingTopologyObject(e0) => write!(f, "missing topology object: {e0}"),
             Self::Decoding(e0) => write!(f, "decoding error: {e0}"),
+            Self::Encoding(e0) => write!(f, "encoding error: {e0}"),
             Self::UnexpectedObjectKind {
                 expected, actual, ..
             } => write!(f, "expected object kind {expected}, found {actual}"),
@@ -3001,6 +2968,11 @@ impl From<RefStoreError> for QueryError {
 impl From<ObjectStoreError> for QueryError {
     fn from(err: ObjectStoreError) -> Self {
         Self::ObjectStore(err)
+    }
+}
+impl From<crate::encoding::validate::CanonicalStructureError> for QueryError {
+    fn from(err: crate::encoding::validate::CanonicalStructureError) -> Self {
+        Self::Encoding(err)
     }
 }
 impl From<DecodingError> for QueryError {
