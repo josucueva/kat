@@ -224,6 +224,16 @@ pub fn read_draft_session(repo_root: &Path) -> Result<DraftSession, DraftSession
     parse_draft_session_json(&json)
 }
 
+/// Reads the draft session only if it is open: a missing or stale draft is `None`,
+/// an unreadable one is an error (every command treats it the same way).
+pub fn read_open_draft(repo_root: &Path) -> Result<Option<DraftSession>, DraftSessionError> {
+    match read_draft_session(repo_root) {
+        Ok(session) => Ok(Some(session).filter(|s| s.status == DraftSessionState::Open)),
+        Err(DraftSessionError::NotFound) => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
 /// Writes a draft session atomically to `.kat/work/change/session.json`.
 pub fn write_draft_session_atomic(
     repo_root: &Path,

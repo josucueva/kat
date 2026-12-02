@@ -3793,9 +3793,20 @@ fn cmd_change_status_porcelain(compact: bool, json: bool) -> ExitCode {
     };
 
     if json {
-        let view = inspect_draft_session(&repository).ok().flatten();
-        MachinePresenter::present_success(&repository, &view);
-        ExitCode::SUCCESS
+        match inspect_draft_session(&repository) {
+            Ok(view) => {
+                MachinePresenter::present_success(&repository, &view);
+                ExitCode::SUCCESS
+            }
+            Err(err) => {
+                MachinePresenter::present_error(
+                    Some(&repository),
+                    "DraftSessionError",
+                    &err.to_string(),
+                );
+                ExitCode::FAILURE
+            }
+        }
     } else {
         cmd_change_status(compact)
     }
@@ -3821,7 +3832,21 @@ fn run_context(
         }
     };
 
-    let session = read_draft_session(repository.root_dir()).ok();
+    let session = match kat::repository::session::read_open_draft(repository.root_dir()) {
+        Ok(session) => session,
+        Err(err) => {
+            if json {
+                MachinePresenter::present_error(
+                    Some(&repository),
+                    "DraftSessionError",
+                    &err.to_string(),
+                );
+            } else {
+                eprintln!("kat context: {err}");
+            }
+            return ExitCode::FAILURE;
+        }
+    };
 
     let mut resolved_roots = Vec::new();
     for root_str in &roots {

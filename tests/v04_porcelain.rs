@@ -1153,3 +1153,38 @@ fn v044_canonical_bytes_and_object_id_invariance_test() {
         elem_id
     );
 }
+
+#[test]
+fn unreadable_draft_fails_check_and_commit_and_is_reported_by_status() {
+    let dir = setup_repo();
+    let session_dir = dir.path().join(".kat/work/change");
+    fs::create_dir_all(&session_dir).unwrap();
+    fs::write(session_dir.join("session.json"), "{not json").unwrap();
+
+    let run = |args: &[&str]| {
+        let out = Command::new(kat_bin())
+            .args(args)
+            .current_dir(dir.path())
+            .output()
+            .unwrap();
+        (
+            out.status.success(),
+            String::from_utf8_lossy(&out.stdout).to_string(),
+            String::from_utf8_lossy(&out.stderr).to_string(),
+        )
+    };
+
+    let (ok, _, err) = run(&["check"]);
+    assert!(!ok);
+    assert!(err.contains("invalid draft session"), "{err}");
+    let (ok, _, err) = run(&["commit"]);
+    assert!(!ok);
+    assert!(err.contains("invalid draft session"), "{err}");
+    for cmd in [&["artifacts"][..], &["context", "abc"][..]] {
+        let (ok, _, err) = run(cmd);
+        assert!(!ok, "{cmd:?}");
+        assert!(err.contains("invalid draft session"), "{cmd:?}: {err}");
+    }
+    let (_, out, _) = run(&["status"]);
+    assert!(out.contains("draft session unreadable"), "{out}");
+}

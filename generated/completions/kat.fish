@@ -123,10 +123,10 @@ complete -c kat -n "__fish_kat_using_subcommand abort" -s h -l help -d 'Print he
 complete -c kat -n "__fish_kat_using_subcommand list" -l type -d 'Filter by element type (e.g. requirement, design-decision)' -r
 complete -c kat -n "__fish_kat_using_subcommand list" -l lifecycle -d 'Filter by lifecycle state (active, deprecated, superseded)' -r
 complete -c kat -n "__fish_kat_using_subcommand list" -l json -d 'Output structured machine JSON envelope'
-complete -c kat -n "__fish_kat_using_subcommand list" -s h -l help -d 'Print help'
+complete -c kat -n "__fish_kat_using_subcommand list" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c kat -n "__fish_kat_using_subcommand show" -l compact -d 'Display compact single-line element summary'
 complete -c kat -n "__fish_kat_using_subcommand show" -l json -d 'Output structured machine JSON envelope'
-complete -c kat -n "__fish_kat_using_subcommand show" -s h -l help -d 'Print help'
+complete -c kat -n "__fish_kat_using_subcommand show" -s h -l help -d 'Print help (see more with \'--help\')'
 complete -c kat -n "__fish_kat_using_subcommand history" -l limit -d 'Limit output to the N most recent revisions' -r
 complete -c kat -n "__fish_kat_using_subcommand history" -l element -d 'Filter history to revisions touching a specific element ID or prefix' -r
 complete -c kat -n "__fish_kat_using_subcommand history" -l oneline -d 'Format each history entry as a single line'

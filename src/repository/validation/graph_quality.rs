@@ -11,7 +11,7 @@ use crate::repository::open::Repository;
 use crate::repository::query::{
     ArtifactAccountabilityReport, QueryError, analyze_artifact_accountability, load_typed,
 };
-use crate::repository::session::{DraftSessionError, DraftSessionState, read_draft_session};
+use crate::repository::session::read_open_draft;
 use crate::repository::validation::repository::{ValidationReport, validate_repository_state};
 
 /// Severity level for graph quality diagnostic findings.
@@ -214,17 +214,7 @@ pub fn run_check(
 ) -> Result<CheckReport, QueryError> {
     let store = repository.object_store();
     // An open draft is what `kat commit` would publish, so check that candidate.
-    let draft = match read_draft_session(repository.root_dir()) {
-        Ok(session) => Some(session).filter(|session| session.status == DraftSessionState::Open),
-        Err(DraftSessionError::NotFound) => None,
-        Err(error) => {
-            return Err(QueryError::ObjectStore(
-                crate::repository::object_store::ObjectStoreError::Io(std::io::Error::other(
-                    error.to_string(),
-                )),
-            ));
-        }
-    };
+    let draft = read_open_draft(repository.root_dir())?;
     let accepted_state;
     let (state, staged_elements, staged_relationships) = match &draft {
         Some(session) => (

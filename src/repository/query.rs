@@ -400,6 +400,8 @@ pub enum QueryError {
     InvalidMaxDepth(usize),
     /// A staged object failed to encode while its identity was derived.
     Encoding(crate::encoding::validate::CanonicalStructureError),
+    /// The draft session file could not be read.
+    DraftSession(DraftSessionError),
 }
 
 /// Detailed view of a single relationship attached to an element.
@@ -1369,11 +1371,7 @@ pub fn analyze_artifact_accountability(
     let mut session_opt = None;
 
     if matches!(&context, Some(AccountabilityContext::Workspace(_))) {
-        if let Ok(session) = crate::repository::session::read_draft_session(repository.root_dir()) {
-            if session.status == crate::repository::session::DraftSessionState::Open {
-                session_opt = Some(session);
-            }
-        }
+        session_opt = crate::repository::session::read_open_draft(repository.root_dir())?;
     }
 
     let history_entries = match &context {
@@ -2276,11 +2274,7 @@ pub fn inspect_draft_session(
     let session = match read_draft_session(repository.root_dir()) {
         Ok(s) => s,
         Err(DraftSessionError::NotFound) => return Ok(None),
-        Err(err) => {
-            return Err(QueryError::ObjectStore(ObjectStoreError::Io(
-                std::io::Error::other(err.to_string()),
-            )));
-        }
+        Err(err) => return Err(err.into()),
     };
 
     let store = repository.object_store();
@@ -2886,6 +2880,7 @@ impl std::fmt::Display for QueryError {
             Self::MissingTopologyObject(e0) => write!(f, "missing topology object: {e0}"),
             Self::Decoding(e0) => write!(f, "decoding error: {e0}"),
             Self::Encoding(e0) => write!(f, "encoding error: {e0}"),
+            Self::DraftSession(e0) => write!(f, "{e0}"),
             Self::UnexpectedObjectKind {
                 expected, actual, ..
             } => write!(f, "expected object kind {expected}, found {actual}"),
@@ -2952,6 +2947,11 @@ impl From<RefStoreError> for QueryError {
 impl From<ObjectStoreError> for QueryError {
     fn from(err: ObjectStoreError) -> Self {
         Self::ObjectStore(err)
+    }
+}
+impl From<DraftSessionError> for QueryError {
+    fn from(err: DraftSessionError) -> Self {
+        Self::DraftSession(err)
     }
 }
 impl From<crate::encoding::validate::CanonicalStructureError> for QueryError {

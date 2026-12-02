@@ -75,7 +75,8 @@ pub enum Command {
     /// Show accepted repository state and current draft status
     ///
     /// Displays where the repository is right now: current accepted state summary
-    /// plus active draft transaction status.
+    /// plus active draft transaction status. Counts and elements come from the
+    /// accepted state, not the open draft.
     ///
     /// Machine JSON supported: --json flag.
     #[command(next_help_heading = "Everyday Workflow")]
@@ -331,6 +332,8 @@ pub enum Command {
     ///
     /// Evaluates whether the repository is healthy: mechanical consistency,
     /// evidence coverage, artifact accountability baselines, and graph quality advisories.
+    /// Unlike the read commands, an open draft is checked in place of the accepted
+    /// state: this is the candidate that `kat commit` would publish.
     ///
     /// Machine JSON supported: --json flag.
     #[command(next_help_heading = "Everyday Workflow")]
@@ -389,6 +392,8 @@ pub enum Command {
     // Inspection
     // -----------------------------------------------------------------------
     /// List knowledge elements in the current accepted state
+    ///
+    /// Reads the accepted state; an open draft is not included.
     #[command(next_help_heading = "Inspection")]
     List {
         /// Optional element type positional shorthand (e.g. requirement, design-decision)
@@ -408,6 +413,8 @@ pub enum Command {
     },
 
     /// Inspect a resolved knowledge element
+    ///
+    /// Reads the accepted state; an open draft is not included.
     #[command(next_help_heading = "Inspection")]
     Show {
         /// Element ID (UUID or prefix) to display
@@ -524,7 +531,8 @@ pub enum Command {
 
     /// Run mechanical consistency validation
     ///
-    /// Runs lower-level mechanical validation checks directly against accepted state.
+    /// Runs lower-level mechanical validation checks directly against the accepted
+    /// state; an open draft is not included (use kat check for the draft).
     /// For comprehensive quality and evidence checking, use kat check.
     #[command(next_help_heading = "Inspection")]
     Validate {

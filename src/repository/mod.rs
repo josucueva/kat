@@ -35,7 +35,7 @@ pub use author::*;
 pub use session::{
     DRAFT_SESSION_VERSION, DraftSession, DraftSessionError, DraftSessionState, abort_draft_session,
     begin_draft_session, draft_session_dir, draft_session_path, has_draft_session,
-    mark_draft_session_stale, read_draft_session, write_draft_session_atomic,
+    mark_draft_session_stale, read_draft_session, read_open_draft, write_draft_session_atomic,
 };
 
 pub use auth::{
