@@ -14,6 +14,7 @@ Working rules are unchanged (`rules.md`): one step at a time, full gate before e
 | Phase 0.4 | `cd23dfc` | D3 exact type ids: validate_repository_state matches relationship types and allowed source/target types exactly, reports new ValidationViolationKind::UnknownElementType via ontology::validate_element_type, semantic hooks are consts (kat.core/restricts|validates|validation|constraint); graph_quality and query.rs (impact/origin direction tables, accountability, impact artifacts) drop bare-name and derived_from/depends_on aliases. Fixture changed: tests/resolve_cmd.rs mock ontology now defines kat.core/requirement (it was empty yet used that type). Test: validation::repository::tests::type_matching_is_exact_not_short_name. |
 | Phase 0.5 | `fe5cb0b` | D4: session::read_open_draft (NotFound/stale -> None, unreadable -> Err) used by run_check, workspace_status, accountability (was if-let-Ok swallow) and kat context (was .ok()); kat status --json no longer swallows draft errors; new QueryError::DraftSession replaces the ObjectStoreError::Io wrapping (also in inspect_draft_session). Help text for status/list/show/validate says accepted state, check says it checks the open draft; assets regenerated. Test: v04_porcelain::unreadable_draft_fails_check_and_commit_and_is_reported_by_status. |
 | Phase 1.1 | `24fafa7` | dev profile debug = "line-tables-only" (deps debug = false). Measured (cargo test --no-run, this machine): target 5.0G→1.7G; cold build 3m07→2m27; incremental after touching change.rs 45s→15s. Panic backtraces still show file:line (checked with a throwaway failing test). |
+| Phase 1.2 | `pending` | deleted test_git2_compile.rs (orphan), tests/test_git2.rs (removed test: 714→713), scratch/ (empty, gone), fake.rs next_id, both decode_hex copies (they were used by in-file tests, so call sites now use hex::decode). No other allow(dead_code) in src/. |
 
 ## Pending decisions
 Steps marked with a decision ID wait for the user's choice.
@@ -38,7 +39,7 @@ Decided 2026-12-01: **D1 (b)** cheap open, full sweep in `kat validate`; **D2 (a
 
 ## Phase 1: Build weight and dead code
 - [x] Step 1.1: add `[profile.dev] debug = "line-tables-only"` and `[profile.dev.package."*"] debug = false`; measure `target/` size and cold/incremental test build time before and after.
-- [ ] Step 1.2: delete `src/repository/workspace/test_git2_compile.rs`, `tests/test_git2.rs`, `scratch/test_git2.rs`, the unused `fake.rs` `next_id`, and both `decode_hex` copies (use `hex::decode`).
+- [x] Step 1.2: delete `src/repository/workspace/test_git2_compile.rs`, `tests/test_git2.rs`, `scratch/test_git2.rs`, the unused `fake.rs` `next_id`, and both `decode_hex` copies (use `hex::decode`).
 - [ ] Step 1.3: gate `workspace/fake.rs` behind `cfg(any(test, feature = "test-support"))`.
 - [ ] Step 1.4: make `clap_complete`/`clap_mangen` optional behind an `assets` feature (`required-features` on `generate_assets`); add a test that regenerated assets match `generated/`.
 - [ ] Step 1.5: strip plan-step labels ("step 2.2", "Phase 3") and stale TODOs from doc comments.

@@ -735,14 +735,6 @@ fn decode_operation(value: &CborValue) -> Result<Operation, DecodingError> {
     }
 }
 
-#[allow(dead_code)]
-fn decode_hex(s: &str) -> Result<Vec<u8>, ()> {
-    (0..s.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|_| ()))
-        .collect()
-}
-
 impl std::fmt::Display for DecodingError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -926,7 +918,7 @@ mod tests {
     #[test]
     fn decode_rejects_unknown_object_kind() {
         // Envelope {0:1, 1:9, 2:1, 3:{}} with unknown kind 9.
-        let bytes = decode_hex("a400010109020103a0").unwrap();
+        let bytes = hex::decode("a400010109020103a0").unwrap();
         assert_eq!(
             decode_canonical(&bytes),
             Err(DecodingError::UnknownObjectKind(9))

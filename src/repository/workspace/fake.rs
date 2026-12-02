@@ -46,10 +46,6 @@ pub struct FakeWorkspaceBackend {
 
     /// Simulates the provisional physical merge states.
     pub provisional_merges: RwLock<HashMap<PhysicalCandidateId, HashMap<PathBuf, FakeEntry>>>,
-
-    /// Counter to generate unique snapshot IDs.
-    #[allow(dead_code)]
-    next_id: RwLock<u64>,
 }
 
 impl Default for FakeWorkspaceBackend {
@@ -65,7 +61,6 @@ impl FakeWorkspaceBackend {
             working_tree: RwLock::new(HashMap::new()),
             snapshots: RwLock::new(HashMap::new()),
             provisional_merges: RwLock::new(HashMap::new()),
-            next_id: RwLock::new(1),
         }
     }
 
@@ -75,7 +70,6 @@ impl FakeWorkspaceBackend {
             working_tree: RwLock::new(HashMap::new()),
             snapshots: RwLock::new(HashMap::new()),
             provisional_merges: RwLock::new(HashMap::new()),
-            next_id: RwLock::new(1),
         }
     }
 

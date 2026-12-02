@@ -592,14 +592,6 @@ fn encode_operation(
     Ok(())
 }
 
-#[allow(dead_code)]
-fn decode_hex(s: &str) -> Result<Vec<u8>, ()> {
-    (0..s.len())
-        .step_by(2)
-        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).map_err(|_| ()))
-        .collect()
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -637,31 +629,31 @@ mod tests {
 
     #[test]
     fn uint_uses_shortest_encoding() {
-        assert_eq!(write_with(|w| w.write_uint(0)), decode_hex("00").unwrap());
-        assert_eq!(write_with(|w| w.write_uint(23)), decode_hex("17").unwrap());
+        assert_eq!(write_with(|w| w.write_uint(0)), hex::decode("00").unwrap());
+        assert_eq!(write_with(|w| w.write_uint(23)), hex::decode("17").unwrap());
         assert_eq!(
             write_with(|w| w.write_uint(24)),
-            decode_hex("1818").unwrap()
+            hex::decode("1818").unwrap()
         );
         assert_eq!(
             write_with(|w| w.write_uint(255)),
-            decode_hex("18ff").unwrap()
+            hex::decode("18ff").unwrap()
         );
         assert_eq!(
             write_with(|w| w.write_uint(256)),
-            decode_hex("190100").unwrap()
+            hex::decode("190100").unwrap()
         );
         assert_eq!(
             write_with(|w| w.write_uint(65535)),
-            decode_hex("19ffff").unwrap()
+            hex::decode("19ffff").unwrap()
         );
         assert_eq!(
             write_with(|w| w.write_uint(65536)),
-            decode_hex("1a00010000").unwrap()
+            hex::decode("1a00010000").unwrap()
         );
         assert_eq!(
             write_with(|w| w.write_uint(u64::MAX)),
-            decode_hex("1bffffffffffffffff").unwrap()
+            hex::decode("1bffffffffffffffff").unwrap()
         );
     }
 
@@ -670,38 +662,38 @@ mod tests {
         // magnitude n encodes -1 - n.
         assert_eq!(
             write_with(|w| w.write_neg_int(0)),
-            decode_hex("20").unwrap()
+            hex::decode("20").unwrap()
         ); // -1
         assert_eq!(
             write_with(|w| w.write_neg_int(23)),
-            decode_hex("37").unwrap()
+            hex::decode("37").unwrap()
         ); // -24
         assert_eq!(
             write_with(|w| w.write_neg_int(24)),
-            decode_hex("3818").unwrap()
+            hex::decode("3818").unwrap()
         ); // -25
         assert_eq!(
             write_with(|w| w.write_neg_int(255)),
-            decode_hex("38ff").unwrap()
+            hex::decode("38ff").unwrap()
         ); // -256
         assert_eq!(
             write_with(|w| w.write_neg_int(256)),
-            decode_hex("390100").unwrap()
+            hex::decode("390100").unwrap()
         ); // -257
     }
 
     #[test]
     fn signed_integer_encoding() {
-        assert_eq!(write_with(|w| w.write_int(0)), decode_hex("00").unwrap());
-        assert_eq!(write_with(|w| w.write_int(-1)), decode_hex("20").unwrap());
-        assert_eq!(write_with(|w| w.write_int(-24)), decode_hex("37").unwrap());
+        assert_eq!(write_with(|w| w.write_int(0)), hex::decode("00").unwrap());
+        assert_eq!(write_with(|w| w.write_int(-1)), hex::decode("20").unwrap());
+        assert_eq!(write_with(|w| w.write_int(-24)), hex::decode("37").unwrap());
         assert_eq!(
             write_with(|w| w.write_int(-25)),
-            decode_hex("3818").unwrap()
+            hex::decode("3818").unwrap()
         );
         assert_eq!(
             write_with(|w| w.write_int(i64::MIN)),
-            decode_hex("3b7fffffffffffffff").unwrap()
+            hex::decode("3b7fffffffffffffff").unwrap()
         );
     }
 
@@ -709,31 +701,31 @@ mod tests {
     fn byte_string_encoding() {
         assert_eq!(
             write_with(|w| w.write_byte_string(&[])),
-            decode_hex("40").unwrap()
+            hex::decode("40").unwrap()
         );
         assert_eq!(
             write_with(|w| w.write_byte_string(b"ABC")),
-            decode_hex("43414243").unwrap()
+            hex::decode("43414243").unwrap()
         );
         let long = vec![0u8; 24];
-        let mut expected = decode_hex("5818").unwrap();
+        let mut expected = hex::decode("5818").unwrap();
         expected.extend_from_slice(&long);
         assert_eq!(write_with(|w| w.write_byte_string(&long)), expected);
     }
 
     #[test]
     fn text_string_encoding() {
-        assert_eq!(write_with(|w| w.write_text("")), decode_hex("60").unwrap());
+        assert_eq!(write_with(|w| w.write_text("")), hex::decode("60").unwrap());
         assert_eq!(
             write_with(|w| w.write_text("a")),
-            decode_hex("6161").unwrap()
+            hex::decode("6161").unwrap()
         );
         assert_eq!(
             write_with(|w| w.write_text("IETF")),
-            decode_hex("6449455446").unwrap()
+            hex::decode("6449455446").unwrap()
         );
         let long = "x".repeat(24);
-        let mut expected = decode_hex("7818").unwrap();
+        let mut expected = hex::decode("7818").unwrap();
         expected.extend_from_slice(long.as_bytes());
         assert_eq!(write_with(|w| w.write_text(&long)), expected);
     }
@@ -742,33 +734,36 @@ mod tests {
     fn collection_headers() {
         assert_eq!(
             write_with(|w| w.write_array_header(0)),
-            decode_hex("80").unwrap()
+            hex::decode("80").unwrap()
         );
         assert_eq!(
             write_with(|w| w.write_array_header(2)),
-            decode_hex("82").unwrap()
+            hex::decode("82").unwrap()
         );
         assert_eq!(
             write_with(|w| w.write_array_header(24)),
-            decode_hex("9818").unwrap()
+            hex::decode("9818").unwrap()
         );
         assert_eq!(
             write_with(|w| w.write_map_header(0)),
-            decode_hex("a0").unwrap()
+            hex::decode("a0").unwrap()
         );
         assert_eq!(
             write_with(|w| w.write_map_header(25)),
-            decode_hex("b819").unwrap()
+            hex::decode("b819").unwrap()
         );
     }
 
     #[test]
     fn tag_bool_and_null() {
-        assert_eq!(write_with(|w| w.write_tag(0)), decode_hex("c0").unwrap());
-        assert_eq!(write_with(|w| w.write_tag(37)), decode_hex("d825").unwrap());
-        assert_eq!(write_with(|w| w.write_true()), decode_hex("f5").unwrap());
-        assert_eq!(write_with(|w| w.write_false()), decode_hex("f4").unwrap());
-        assert_eq!(write_with(|w| w.write_null()), decode_hex("f6").unwrap());
+        assert_eq!(write_with(|w| w.write_tag(0)), hex::decode("c0").unwrap());
+        assert_eq!(
+            write_with(|w| w.write_tag(37)),
+            hex::decode("d825").unwrap()
+        );
+        assert_eq!(write_with(|w| w.write_true()), hex::decode("f5").unwrap());
+        assert_eq!(write_with(|w| w.write_false()), hex::decode("f4").unwrap());
+        assert_eq!(write_with(|w| w.write_null()), hex::decode("f6").unwrap());
     }
 
     #[test]
@@ -776,7 +771,7 @@ mod tests {
         let uuid = Uuid::from_u128(0x0102_0304_0506_0708_090a_0b0c_0d0e_0f10);
         assert_eq!(
             write_with(|w| write_uuid(w, &uuid)),
-            decode_hex("d825500102030405060708090a0b0c0d0e0f10").unwrap()
+            hex::decode("d825500102030405060708090a0b0c0d0e0f10").unwrap()
         );
     }
 
@@ -785,7 +780,7 @@ mod tests {
         let expected = format!("5820{}", hex_object_id(0xab));
         assert_eq!(
             write_with(|w| write_object_id(w, &object_id(0xab))),
-            decode_hex(&expected).unwrap()
+            hex::decode(&expected).unwrap()
         );
     }
 
@@ -807,7 +802,7 @@ mod tests {
                 properties: vec![],
             }),
         };
-        let expected = decode_hex(
+        let expected = hex::decode(
             "a400010101020103a400d825507c8e0c81b9fc4c319974b9db8fa72e510174\
              6b61742e636f72652f726571756972656d656e74020003a0",
         )
@@ -855,7 +850,7 @@ mod tests {
         );
         assert_eq!(
             canonical_bytes(&object).unwrap(),
-            decode_hex(&expected).unwrap()
+            hex::decode(&expected).unwrap()
         );
     }
 
@@ -883,7 +878,7 @@ mod tests {
         );
         assert_eq!(
             canonical_bytes(&object).unwrap(),
-            decode_hex(&expected).unwrap()
+            hex::decode(&expected).unwrap()
         );
     }
 
@@ -914,7 +909,7 @@ mod tests {
         );
         assert_eq!(
             canonical_bytes(&object).unwrap(),
-            decode_hex(&expected).unwrap()
+            hex::decode(&expected).unwrap()
         );
     }
 
@@ -946,7 +941,7 @@ mod tests {
         );
         assert_eq!(
             canonical_bytes(&object).unwrap(),
-            decode_hex(&expected).unwrap()
+            hex::decode(&expected).unwrap()
         );
     }
 
@@ -978,7 +973,7 @@ mod tests {
         );
         assert_eq!(
             canonical_bytes(&object).unwrap(),
-            decode_hex(&expected).unwrap()
+            hex::decode(&expected).unwrap()
         );
     }
 
@@ -1002,7 +997,7 @@ mod tests {
         );
         assert_eq!(
             canonical_bytes(&object).unwrap(),
-            decode_hex(&expected).unwrap()
+            hex::decode(&expected).unwrap()
         );
     }
 
