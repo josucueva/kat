@@ -149,21 +149,17 @@ impl TraceResult {
 /// Returns `Some(direction)` indicating which direction to traverse the edge to move
 /// toward origin, or `None` if the relationship type does not participate in origin tracing.
 pub fn origin_traversal_direction(relationship_type_id: &str) -> Option<TraversalDirection> {
-    let short_or_qualified = relationship_type_id
-        .rsplit('/')
-        .next()
-        .unwrap_or(relationship_type_id);
-    match short_or_qualified {
-        "motivates" => Some(TraversalDirection::Backward),
-        "derived-from" | "derived_from" => Some(TraversalDirection::Forward),
-        "realizes" => Some(TraversalDirection::Forward),
-        "represents" => Some(TraversalDirection::Forward),
-        "validates" => Some(TraversalDirection::Forward),
-        "restricts" => Some(TraversalDirection::Backward),
-        "addresses" => Some(TraversalDirection::Forward),
-        "supersedes" => Some(TraversalDirection::Forward),
-        "guides" => Some(TraversalDirection::Backward),
-        "depends-on" | "depends_on" => None,
+    match relationship_type_id {
+        "kat.core/motivates" => Some(TraversalDirection::Backward),
+        "kat.core/derived-from" => Some(TraversalDirection::Forward),
+        "kat.core/realizes" => Some(TraversalDirection::Forward),
+        "kat.core/represents" => Some(TraversalDirection::Forward),
+        "kat.core/validates" => Some(TraversalDirection::Forward),
+        "kat.core/restricts" => Some(TraversalDirection::Backward),
+        "kat.core/addresses" => Some(TraversalDirection::Forward),
+        "kat.core/supersedes" => Some(TraversalDirection::Forward),
+        "kat.core/guides" => Some(TraversalDirection::Backward),
+        "kat.core/depends-on" => None,
         _ => None,
     }
 }
@@ -219,21 +215,17 @@ pub struct ImpactResult {
 /// Returns `Some(direction)` indicating which direction impact propagates through the edge
 /// when a source or target changes, or `None` if the relationship is excluded from impact propagation.
 pub fn impact_propagation_direction(relationship_type_id: &str) -> Option<TraversalDirection> {
-    let short_or_qualified = relationship_type_id
-        .rsplit('/')
-        .next()
-        .unwrap_or(relationship_type_id);
-    match short_or_qualified {
-        "motivates" => Some(TraversalDirection::Forward),
-        "derived-from" | "derived_from" => Some(TraversalDirection::Backward),
-        "realizes" => Some(TraversalDirection::Backward),
-        "represents" => Some(TraversalDirection::Backward),
-        "validates" => Some(TraversalDirection::Backward),
-        "restricts" => Some(TraversalDirection::Forward),
-        "addresses" => Some(TraversalDirection::Backward),
-        "guides" => Some(TraversalDirection::Forward),
-        "depends-on" | "depends_on" => Some(TraversalDirection::Backward),
-        "supersedes" => None,
+    match relationship_type_id {
+        "kat.core/motivates" => Some(TraversalDirection::Forward),
+        "kat.core/derived-from" => Some(TraversalDirection::Backward),
+        "kat.core/realizes" => Some(TraversalDirection::Backward),
+        "kat.core/represents" => Some(TraversalDirection::Backward),
+        "kat.core/validates" => Some(TraversalDirection::Backward),
+        "kat.core/restricts" => Some(TraversalDirection::Forward),
+        "kat.core/addresses" => Some(TraversalDirection::Backward),
+        "kat.core/guides" => Some(TraversalDirection::Forward),
+        "kat.core/depends-on" => Some(TraversalDirection::Backward),
+        "kat.core/supersedes" => None,
         _ => None,
     }
 }
@@ -1177,8 +1169,7 @@ pub fn analyze_impact(
             paths,
         };
 
-        let short_type = elem_v.type_id.rsplit('/').next().unwrap_or(&elem_v.type_id);
-        if short_type == "artifact" {
+        if elem_v.type_id == "kat.core/artifact" {
             affected_artifacts.push(impacted);
         } else {
             semantically_affected.push(impacted);
@@ -1360,6 +1351,14 @@ fn resolve_relationship_baseline_version_in_history(
     Ok(elem_entry.version)
 }
 
+/// Relationship types that make an artifact accountable to upstream knowledge.
+fn is_accountability_relationship(relationship_type: &str) -> bool {
+    matches!(
+        relationship_type,
+        "kat.core/represents" | "kat.core/derived-from"
+    )
+}
+
 pub fn analyze_artifact_accountability(
     repository: &Repository,
     context: Option<AccountabilityContext<'_>>,
@@ -1476,12 +1475,7 @@ pub fn analyze_artifact_accountability(
             continue;
         }
 
-        let short_or_qualified = el_version
-            .type_id
-            .rsplit('/')
-            .next()
-            .unwrap_or(&el_version.type_id);
-        if short_or_qualified != "artifact" {
+        if el_version.type_id != "kat.core/artifact" {
             continue;
         }
 
@@ -1520,15 +1514,7 @@ pub fn analyze_artifact_accountability(
                 continue;
             }
 
-            let rel_type_short = rel_version
-                .relationship_type
-                .rsplit('/')
-                .next()
-                .unwrap_or(&rel_version.relationship_type);
-            if rel_type_short != "represents"
-                && rel_type_short != "derived-from"
-                && rel_type_short != "derived_from"
-            {
+            if !is_accountability_relationship(&rel_version.relationship_type) {
                 continue;
             }
 
@@ -2527,8 +2513,7 @@ pub fn analyze_candidate_artifact_accountability(
     let mut artifact_records = Vec::new();
 
     for (&elem_id, (type_id, ver_id)) in &candidate_elements {
-        let short_type = type_id.rsplit('/').next().unwrap_or(type_id);
-        if short_type != "artifact" {
+        if type_id != "kat.core/artifact" {
             continue;
         }
 
@@ -2543,8 +2528,7 @@ pub fn analyze_candidate_artifact_accountability(
                 continue;
             }
 
-            let short_rel = rel_type.rsplit('/').next().unwrap_or(rel_type);
-            if short_rel != "represents" && short_rel != "derived-from" {
+            if !is_accountability_relationship(rel_type) {
                 continue;
             }
 

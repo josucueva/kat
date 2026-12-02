@@ -11,6 +11,7 @@ Working rules are unchanged (`rules.md`): one step at a time, full gate before e
 | Phase 0.1 | `0006c7f` | unlink of a missing relationship reports RelationshipNotFound; invalid locators report new InvalidLocator (MissingMaterialization removed, was only used for locators); one validate_locator. Test: author::tests::unlink_missing_relationship_and_bad_locator_report_precise_errors. |
 | Phase 0.2 | `09ac200` | commit rejected by validate_repository_state returns new ChangeError::Validation(violations), Display lists each violation (CLI prints it via err.to_string()); EmptyDraftCommit now only for truly empty drafts. Test: tests/change.rs commit_rejected_by_validation_reports_violations_not_empty_draft. |
 | Phase 0.3 | `71f4e13` | run_check propagates accountability errors (no .ok()); accountability and candidate accountability error with ElementNotFound on a missing endpoint instead of zero-id/'unknown' fallbacks (draft-new relationship with no history keeps an explicit baseline = current target); get_*_version_info return Result (new QueryError::Encoding); show_element propagates decode/store errors. Test: graph_quality::tests::run_check_fails_when_accountability_cannot_read_history. |
+| Phase 0.4 | `pending` | D3 exact type ids: validate_repository_state matches relationship types and allowed source/target types exactly, reports new ValidationViolationKind::UnknownElementType via ontology::validate_element_type, semantic hooks are consts (kat.core/restricts|validates|validation|constraint); graph_quality and query.rs (impact/origin direction tables, accountability, impact artifacts) drop bare-name and derived_from/depends_on aliases. Fixture changed: tests/resolve_cmd.rs mock ontology now defines kat.core/requirement (it was empty yet used that type). Test: validation::repository::tests::type_matching_is_exact_not_short_name. |
 
 ## Pending decisions
 Steps marked with a decision ID wait for the user's choice.
@@ -30,7 +31,7 @@ Decided 2026-12-01: **D1 (b)** cheap open, full sweep in `kat validate`; **D2 (a
 - [x] Step 0.1 **behaviour**: `unlink_element` on a missing relationship reports `RelationshipNotFound` (was `RelationshipAlreadyExists`, `author.rs:386`); invalid locators get `InvalidLocator` (was `MissingMaterialization`).
 - [x] Step 0.2 **behaviour**: a commit rejected by `validate_repository_state` reports the violations (new `ChangeError::Validation`) instead of `EmptyDraftCommit` (`change.rs:3205`).
 - [x] Step 0.3 **behaviour**: fail closed in `kat check` and accountability — no `.ok()` on `analyze_artifact_accountability` (`graph_quality.rs:260`), no zero-ID or invented "unknown" element fallbacks (`query.rs:1543, 2587, 2594`), no `Err(_) => continue` on decode errors in `show_element`.
-- [ ] Step 0.4 **behaviour** (D3): one type-matching rule shared by the writer and the validator; `validate_repository_state` reuses `ontology::validate_*`.
+- [x] Step 0.4 **behaviour** (D3): one type-matching rule shared by the writer and the validator; `validate_repository_state` reuses `ontology::validate_*`.
 - [ ] Step 0.5 **behaviour** (D4): one `read_open_draft` helper and one documented rule for which state each command reads; unreadable drafts handled the same everywhere.
 
 ## Phase 1: Build weight and dead code

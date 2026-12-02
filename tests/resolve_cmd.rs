@@ -38,7 +38,10 @@ fn put_mock_revision(
     // Put ontology
     let ont = kat::domain::ontology::OntologyVersion {
         ontology_id: kat::domain::identity::OntologyId::from_uuid(uuid::Uuid::from_bytes([0; 16])),
-        element_types: vec![],
+        element_types: vec![kat::domain::ontology::ElementTypeDefinition {
+            type_id: "kat.core/requirement".to_string(),
+            name: "Requirement".to_string(),
+        }],
         relationship_types: vec![],
     };
     let ont_obj = CanonicalObject {

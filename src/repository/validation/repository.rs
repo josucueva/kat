@@ -11,6 +11,12 @@ use crate::encoding::object::{CanonicalObject, CanonicalPayload, ObjectKind};
 use crate::repository::object_store::ObjectStore;
 use crate::repository::open::Repository;
 use crate::repository::query::QueryError;
+use crate::repository::validation::ontology::validate_element_type;
+
+const RESTRICTS: &str = "kat.core/restricts";
+const VALIDATES: &str = "kat.core/validates";
+const VALIDATION: &str = "kat.core/validation";
+const CONSTRAINT: &str = "kat.core/constraint";
 
 /// Category/kind of a mechanically decidable validation violation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
@@ -25,6 +31,8 @@ pub enum ValidationViolationKind {
     DuplicateRelationshipTriple,
     /// Relationship source or target element is not present in accepted state.
     MissingEndpointElement,
+    /// Element type is not defined (by exact type id) in the active ontology.
+    UnknownElementType,
 }
 
 /// A mechanically decidable semantic violation reported by `kat validate`.
@@ -149,25 +157,12 @@ pub fn validate_repository_state(
             _ => unreachable!("kind verified by load_typed"),
         };
 
-    // Build lookup map of ontology relationship types by type_id and short name
-    let mut ontology_rel_map = HashMap::new();
-    for rel_def in &ontology.relationship_types {
-        ontology_rel_map.insert(rel_def.type_id.clone(), rel_def.clone());
-        let short_name = rel_def
-            .type_id
-            .rsplit('/')
-            .next()
-            .unwrap_or(&rel_def.type_id);
-        ontology_rel_map.insert(short_name.to_string(), rel_def.clone());
-    }
-
-    // Build lookup map of ontology element type short names
-    let mut element_type_map = HashMap::new();
-    for el_def in &ontology.element_types {
-        element_type_map.insert(el_def.type_id.clone(), el_def.clone());
-        let short_name = el_def.type_id.rsplit('/').next().unwrap_or(&el_def.type_id);
-        element_type_map.insert(short_name.to_string(), el_def.clone());
-    }
+    // Relationship types are matched by exact type id only.
+    let ontology_rel_map: HashMap<&str, _> = ontology
+        .relationship_types
+        .iter()
+        .map(|r| (r.type_id.as_str(), r))
+        .collect();
 
     // Load all element versions in state (overlaying staged versions)
     let staged_elem_map: HashMap<ElementId, KnowledgeElementVersion> = staged_elements
@@ -211,6 +206,25 @@ pub fn validate_repository_state(
     }
 
     let mut violations = Vec::new();
+
+    // Element types must be defined (exactly) in the active ontology.
+    for entry in &state.elements {
+        let Some(elem) = loaded_elements.get(&entry.element_id) else {
+            continue;
+        };
+        if validate_element_type(&ontology, &elem.type_id).is_err() {
+            violations.push(ValidationViolation {
+                kind: ValidationViolationKind::UnknownElementType,
+                relationship_id: None,
+                affected_element_ids: vec![entry.element_id],
+                message: format!(
+                    "element {} uses unknown element type '{}'",
+                    entry.element_id, elem.type_id
+                ),
+            });
+        }
+    }
+
     let mut seen_triples = HashSet::new();
     let mut valid_restricts_targets: HashMap<ElementId, Vec<ElementId>> = HashMap::new();
     let mut valid_validates_evidence: HashMap<ElementId, Vec<ValidationEvidenceInfo>> =
@@ -258,15 +272,13 @@ pub fn validate_repository_state(
         }
 
         // Check relationship type existence in active ontology
-        let rel_def = ontology_rel_map.get(&rel_v.relationship_type);
+        let rel_def = ontology_rel_map.get(rel_v.relationship_type.as_str());
         let mut rel_ontology_valid = true;
 
         if let Some(def) = rel_def {
             // Check source type compatibility
             if let Some(src) = source_elem {
-                let src_type_allowed = def.allowed_source_types.iter().any(|t| {
-                    t == &src.type_id || t.rsplit('/').next() == src.type_id.rsplit('/').next()
-                });
+                let src_type_allowed = def.allowed_source_types.contains(&src.type_id);
                 if !src_type_allowed {
                     rel_ontology_valid = false;
                     violations.push(ValidationViolation {
@@ -283,9 +295,7 @@ pub fn validate_repository_state(
 
             // Check target type compatibility
             if let Some(tgt) = target_elem {
-                let tgt_type_allowed = def.allowed_target_types.iter().any(|t| {
-                    t == &tgt.type_id || t.rsplit('/').next() == tgt.type_id.rsplit('/').next()
-                });
+                let tgt_type_allowed = def.allowed_target_types.contains(&tgt.type_id);
                 if !tgt_type_allowed {
                     rel_ontology_valid = false;
                     violations.push(ValidationViolation {
@@ -334,12 +344,8 @@ pub fn validate_repository_state(
         }
 
         // Track valid restricts targets for unverified constraints
-        let short_rel_type = rel_v
-            .relationship_type
-            .rsplit('/')
-            .next()
-            .unwrap_or(&rel_v.relationship_type);
-        if short_rel_type == "restricts" && rel_ontology_valid && endpoints_valid {
+        let rel_type = rel_v.relationship_type.as_str();
+        if rel_type == RESTRICTS && rel_ontology_valid && endpoints_valid {
             valid_restricts_targets
                 .entry(rel_v.source_element_id)
                 .or_default()
@@ -347,32 +353,31 @@ pub fn validate_repository_state(
         }
 
         // Track valid validates evidence elements for target subjects
-        if short_rel_type == "validates"
+        if rel_type == VALIDATES
             && rel_ontology_valid
             && endpoints_valid
             && let Some(src) = source_elem
+            && src.type_id == VALIDATION
+            && src.lifecycle == Lifecycle::Active
         {
-            let src_short_type = src.type_id.rsplit('/').next().unwrap_or(&src.type_id);
-            if src_short_type == "validation" && src.lifecycle == Lifecycle::Active {
-                let val_title = src.properties.iter().find_map(|(k, v)| {
-                    if k == "title" {
-                        if let PropertyValue::Text(t) = v {
-                            Some(t.clone())
-                        } else {
-                            None
-                        }
+            let val_title = src.properties.iter().find_map(|(k, v)| {
+                if k == "title" {
+                    if let PropertyValue::Text(t) = v {
+                        Some(t.clone())
                     } else {
                         None
                     }
+                } else {
+                    None
+                }
+            });
+            valid_validates_evidence
+                .entry(rel_v.target_element_id)
+                .or_default()
+                .push(ValidationEvidenceInfo {
+                    validation_element_id: rel_v.source_element_id,
+                    title: val_title,
                 });
-                valid_validates_evidence
-                    .entry(rel_v.target_element_id)
-                    .or_default()
-                    .push(ValidationEvidenceInfo {
-                        validation_element_id: rel_v.source_element_id,
-                        title: val_title,
-                    });
-            }
         }
     }
 
@@ -392,7 +397,6 @@ pub fn validate_repository_state(
         }
 
         let canonical_type = elem_v.type_id.clone();
-        let short_type = canonical_type.rsplit('/').next().unwrap_or(&canonical_type);
 
         let title = elem_v.properties.iter().find_map(|(k, v)| {
             if k == "title" {
@@ -414,7 +418,7 @@ pub fn validate_repository_state(
 
         let is_evidence_backed = !evidence.is_empty();
 
-        if short_type == "constraint" {
+        if canonical_type == CONSTRAINT {
             let constrained_element_ids = valid_restricts_targets
                 .get(&entry.element_id)
                 .cloned()
@@ -438,7 +442,7 @@ pub fn validate_repository_state(
         let validatable_target_types: std::collections::HashSet<String> = ontology
             .relationship_types
             .iter()
-            .find(|r| r.type_id == "kat.core/validates" || r.type_id.ends_with("/validates"))
+            .find(|r| r.type_id == VALIDATES)
             .map(|r| r.allowed_target_types.iter().cloned().collect())
             .unwrap_or_else(|| {
                 let mut set = std::collections::HashSet::new();
@@ -449,8 +453,7 @@ pub fn validate_repository_state(
             });
 
         // Only elements whose type is an allowed target of validates relationships are eligible for evidence coverage tracking
-        let is_coverage_eligible = validatable_target_types.contains(&canonical_type)
-            || validatable_target_types.contains(short_type);
+        let is_coverage_eligible = validatable_target_types.contains(&canonical_type);
 
         if is_coverage_eligible {
             let entry_stat = category_stats
@@ -506,4 +509,81 @@ fn load_typed(
         return Err(QueryError::UnexpectedObjectKind { expected, actual });
     }
     Ok(object)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::element::KnowledgeElementVersion;
+    use crate::domain::relationship::RelationshipVersion;
+    use crate::domain::state::{ElementStateEntry, RelationshipStateEntry};
+
+    #[test]
+    fn type_matching_is_exact_not_short_name() {
+        let dir = tempfile::tempdir().unwrap();
+        crate::repository::init::init_repository(dir.path()).unwrap();
+        let repo = crate::repository::open::open_repository(dir.path()).unwrap();
+        let accepted = repo.ref_store().read_accepted().unwrap();
+        let base = match load_typed(
+            repo.object_store(),
+            accepted.state,
+            ObjectKind::SemanticState,
+        )
+        .unwrap()
+        .payload
+        {
+            CanonicalPayload::SemanticState(s) => s,
+            _ => unreachable!(),
+        };
+
+        let dummy = crate::domain::identity::ObjectId::from_bytes([7; 32]);
+        let elem = |n: u8, type_id: &str| KnowledgeElementVersion {
+            element_id: ElementId::from_uuid(uuid::Uuid::from_bytes([n; 16])),
+            type_id: type_id.to_string(),
+            lifecycle: Lifecycle::Active,
+            properties: vec![],
+        };
+        let rel =
+            |n: u8, ty: &str, src: &KnowledgeElementVersion, tgt: &KnowledgeElementVersion| {
+                RelationshipVersion {
+                    relationship_id: RelationshipId::from_uuid(uuid::Uuid::from_bytes([n; 16])),
+                    source_element_id: src.element_id,
+                    relationship_type: ty.to_string(),
+                    target_element_id: tgt.element_id,
+                    properties: vec![],
+                }
+            };
+        let foreign = elem(1, "foo/requirement");
+        let implementation = elem(2, "kat.core/implementation");
+        let bare = rel(3, "realizes", &implementation, &foreign);
+        let exact = rel(4, "kat.core/realizes", &implementation, &foreign);
+
+        let mut state = base;
+        state.elements = [&foreign, &implementation]
+            .iter()
+            .map(|e| ElementStateEntry {
+                element_id: e.element_id,
+                version: dummy,
+            })
+            .collect();
+        state.relationships = [&bare, &exact]
+            .iter()
+            .map(|r| RelationshipStateEntry {
+                relationship_id: r.relationship_id,
+                version: dummy,
+            })
+            .collect();
+
+        let report = validate_repository_state(
+            repo.object_store(),
+            &state,
+            &[foreign, implementation],
+            &[bare, exact],
+        )
+        .unwrap();
+        let kinds: Vec<_> = report.violations.iter().map(|v| v.kind).collect();
+        assert!(kinds.contains(&ValidationViolationKind::UnknownElementType));
+        assert!(kinds.contains(&ValidationViolationKind::UnknownRelationshipType));
+        assert!(kinds.contains(&ValidationViolationKind::RelationshipTargetTypeNotAllowed));
+    }
 }

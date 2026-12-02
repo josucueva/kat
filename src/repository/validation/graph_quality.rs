@@ -144,11 +144,8 @@ pub fn analyze_graph_quality(
             || type_id == "kat.core/user-story"
             || type_id == "kat.core/use-case"
             || type_id == "kat.core/goal"
-            || type_id == "requirement"
         {
-            let has_realization = incoming
-                .iter()
-                .any(|rel| *rel == "kat.core/realizes" || *rel == "realizes");
+            let has_realization = incoming.contains(&"kat.core/realizes");
             if !has_realization {
                 findings.push(GraphQualityFinding {
                     rule_id: "GQ-02".to_string(),
@@ -166,11 +163,8 @@ pub fn analyze_graph_quality(
             || type_id == "kat.core/code"
             || type_id == "kat.core/service"
             || type_id == "kat.core/module"
-            || type_id == "implementation"
         {
-            let has_artifact_route = incoming
-                .iter()
-                .any(|rel| *rel == "kat.core/represents" || *rel == "represents");
+            let has_artifact_route = incoming.contains(&"kat.core/represents");
             if !has_artifact_route {
                 findings.push(GraphQualityFinding {
                     rule_id: "GQ-03".to_string(),
@@ -188,14 +182,10 @@ pub fn analyze_graph_quality(
             || type_id == "kat.core/architecture"
             || type_id == "kat.core/decision"
             || type_id == "kat.core/model"
-            || type_id == "design-decision"
         {
-            let has_consequence = outgoing.iter().any(|rel| {
-                matches!(
-                    *rel,
-                    "kat.core/addresses" | "addresses" | "kat.core/guides" | "guides"
-                )
-            });
+            let has_consequence = outgoing
+                .iter()
+                .any(|rel| matches!(*rel, "kat.core/addresses" | "kat.core/guides"));
             if !has_consequence {
                 findings.push(GraphQualityFinding {
                     rule_id: "GQ-04".to_string(),
