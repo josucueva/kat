@@ -21,7 +21,12 @@ subtle = "2.6"
 tiny_http = "0.12"
 ureq = { version = "3", default-features = false, features = ["rustls"] }
 
+[features]
+# Exposes the in-memory FakeWorkspace test double (used by integration tests).
+test-support = []
+
 [dev-dependencies]
+kat = { path = ".", features = ["test-support"] }
 # ObjectStore tests use real temp directories with automatic cleanup.
 tempfile = "3"
 rcgen = "0.13"

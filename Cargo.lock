@@ -581,6 +581,7 @@ dependencies = [
  "clap_mangen",
  "git2",
  "hex",
+ "kat",
  "rcgen",
  "rustls",
  "serde",

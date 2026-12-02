@@ -1,5 +1,6 @@
 //! Workspace backend definitions and implementations.
 
+#[cfg(any(test, feature = "test-support"))]
 pub mod fake;
 pub mod git;
 pub mod git_transport;
