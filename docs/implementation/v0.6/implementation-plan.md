@@ -44,7 +44,7 @@ Decided 2026-12-01: **D1 (b)** cheap open, full sweep in `kat validate`; **D2 (a
 - [x] Step 1.1: add `[profile.dev] debug = "line-tables-only"` and `[profile.dev.package."*"] debug = false`; measure `target/` size and cold/incremental test build time before and after.
 - [x] Step 1.2: delete `src/repository/workspace/test_git2_compile.rs`, `tests/test_git2.rs`, `scratch/test_git2.rs`, the unused `fake.rs` `next_id`, and both `decode_hex` copies (use `hex::decode`).
 - [x] Step 1.3: gate `workspace/fake.rs` behind `cfg(any(test, feature = "test-support"))`.
-- [x] Step 1.4: make `clap_complete`/`clap_mangen` optional behind an `assets` feature (`required-features` on `generate_assets`); add a test that regenerated assets match `generated/`.
+- [x] Step 1.4: make `clap_complete`/`clap_mangen` optional behind an `assets` feature (`required-features` on `generate_assets`); a `release.yml` step regenerates assets and fails on `git diff --exit-code generated/`.
 - [x] Step 1.5: strip plan-step labels ("step 2.2", "Phase 3") and stale TODOs from doc comments.
 
 ## Phase 2: Load once, decode once (performance)
