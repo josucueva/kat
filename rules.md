@@ -16,6 +16,8 @@ disciplined, and faithful to the specifications.
    - `cargo test`
    - `cargo fmt --check`
    - `cargo clippy --all-targets -- -D warnings`
+   - when CLI help changes: `cargo run --features assets --bin generate_assets`
+     then `git diff --exit-code generated/` (CI runs the same check)
 3. **Commit after each completed step**, with a clear message (see Commit
    rules). Working tree must be clean afterward.
 4. **Update `docs/implementation-plan.md` after each step**: status line,

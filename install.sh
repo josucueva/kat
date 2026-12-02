@@ -237,7 +237,7 @@ cargo build --release
 
 # 2. Ensure release assets are generated
 echo "==> Generating UNIX man pages and shell completions..."
-cargo run --bin generate_assets
+cargo run --features assets --bin generate_assets
 
 # 3. Create destination directories
 mkdir -p "${BIN_DIR}" "${MAN_DIR}" "${BASH_COMP_DIR}" "${ZSH_COMP_DIR}" "${FISH_COMP_DIR}"

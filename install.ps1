@@ -89,7 +89,7 @@ if ($IsInRepo) {
     }
 
     cargo build --release
-    cargo run --bin generate_assets
+    cargo run --features assets --bin generate_assets
 
     if (-not (Test-Path $BinDir)) {
         New-Item -ItemType Directory -Force -Path $BinDir | Out-Null

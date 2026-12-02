@@ -13,8 +13,8 @@ toml = "0.8"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 clap = { version = "4", features = ["derive"] }
-clap_complete = "4"
-clap_mangen = "0.2"
+clap_complete = { version = "4", optional = true }
+clap_mangen = { version = "0.2", optional = true }
 git2 = { version = "0.21.0", features = ["https"] }
 hex = "0.4.3"
 subtle = "2.6"
@@ -24,9 +24,16 @@ ureq = { version = "3", default-features = false, features = ["rustls"] }
 [features]
 # Exposes the in-memory FakeWorkspace test double (used by integration tests).
 test-support = []
+# Man pages and shell completions generator (src/bin/generate_assets.rs).
+assets = ["dep:clap_complete", "dep:clap_mangen"]
+
+[[bin]]
+name = "generate_assets"
+path = "src/bin/generate_assets.rs"
+required-features = ["assets"]
 
 [dev-dependencies]
-kat = { path = ".", features = ["test-support"] }
+kat = { path = ".", features = ["test-support", "assets"] }
 # ObjectStore tests use real temp directories with automatic cleanup.
 tempfile = "3"
 rcgen = "0.13"

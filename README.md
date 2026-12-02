@@ -66,7 +66,7 @@ kat trace --help
 Man pages and completion scripts are generated from the declarative CLI model:
 
 ```bash
-cargo run --bin generate_assets
+cargo run --features assets --bin generate_assets
 ```
 
 Generated files are written to:

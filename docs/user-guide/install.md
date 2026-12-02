@@ -41,7 +41,7 @@ From the repository root:
 
 This automates:
 1. Building `kat` in release mode (`cargo build --release`).
-2. Generating UNIX man pages and shell completion scripts (`cargo run --bin generate_assets`).
+2. Generating UNIX man pages and shell completion scripts (`cargo run --features assets --bin generate_assets`).
 3. Installing the binary to `~/.local/bin/kat`.
 4. Installing man pages to `~/.local/share/man/man1/`.
 5. Installing shell completions for Bash, Zsh, and Fish.
@@ -62,7 +62,7 @@ From PowerShell in the repository root:
 
 This automates:
 1. Building `kat.exe` in release mode (`cargo build --release`).
-2. Generating completion scripts (`cargo run --bin generate_assets`).
+2. Generating completion scripts (`cargo run --features assets --bin generate_assets`).
 3. Installing `kat.exe` to `$HOME\.local\bin\kat.exe`.
 4. Updating your user `PATH` environment variable if needed.
 
@@ -100,7 +100,7 @@ This installs `kat` into Cargo's bin directory:
 Note: `cargo install` only installs binary executables. To generate and install man pages and shell completions when using `cargo install`, run:
 
 ```bash
-cargo run --bin generate_assets
+cargo run --features assets --bin generate_assets
 ```
 
 ---
@@ -112,7 +112,7 @@ If installing manually without `install.sh`:
 Generate assets:
 
 ```bash
-cargo run --bin generate_assets
+cargo run --features assets --bin generate_assets
 ```
 
 This produces:
@@ -125,7 +125,7 @@ generated/completions/
 Generated assets are deterministic and can be verified with:
 
 ```bash
-cargo run --bin generate_assets
+cargo run --features assets --bin generate_assets
 git diff --exit-code generated/
 ```
 
