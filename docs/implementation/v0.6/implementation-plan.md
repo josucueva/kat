@@ -13,6 +13,7 @@ Working rules are unchanged (`rules.md`): one step at a time, full gate before e
 | Phase 0.3 | `71f4e13` | run_check propagates accountability errors (no .ok()); accountability and candidate accountability error with ElementNotFound on a missing endpoint instead of zero-id/'unknown' fallbacks (draft-new relationship with no history keeps an explicit baseline = current target); get_*_version_info return Result (new QueryError::Encoding); show_element propagates decode/store errors. Test: graph_quality::tests::run_check_fails_when_accountability_cannot_read_history. |
 | Phase 0.4 | `cd23dfc` | D3 exact type ids: validate_repository_state matches relationship types and allowed source/target types exactly, reports new ValidationViolationKind::UnknownElementType via ontology::validate_element_type, semantic hooks are consts (kat.core/restricts|validates|validation|constraint); graph_quality and query.rs (impact/origin direction tables, accountability, impact artifacts) drop bare-name and derived_from/depends_on aliases. Fixture changed: tests/resolve_cmd.rs mock ontology now defines kat.core/requirement (it was empty yet used that type). Test: validation::repository::tests::type_matching_is_exact_not_short_name. |
 | Phase 0.5 | `fe5cb0b` | D4: session::read_open_draft (NotFound/stale -> None, unreadable -> Err) used by run_check, workspace_status, accountability (was if-let-Ok swallow) and kat context (was .ok()); kat status --json no longer swallows draft errors; new QueryError::DraftSession replaces the ObjectStoreError::Io wrapping (also in inspect_draft_session). Help text for status/list/show/validate says accepted state, check says it checks the open draft; assets regenerated. Test: v04_porcelain::unreadable_draft_fails_check_and_commit_and_is_reported_by_status. |
+| Phase 1.1 | `pending` | dev profile debug = "line-tables-only" (deps debug = false). Measured (cargo test --no-run, this machine): target 5.0G→1.7G; cold build 3m07→2m27; incremental after touching change.rs 45s→15s. Panic backtraces still show file:line (checked with a throwaway failing test). |
 
 ## Pending decisions
 Steps marked with a decision ID wait for the user's choice.
@@ -36,7 +37,7 @@ Decided 2026-12-01: **D1 (b)** cheap open, full sweep in `kat validate`; **D2 (a
 - [x] Step 0.5 **behaviour** (D4): one `read_open_draft` helper and one documented rule for which state each command reads; unreadable drafts handled the same everywhere.
 
 ## Phase 1: Build weight and dead code
-- [ ] Step 1.1: add `[profile.dev] debug = "line-tables-only"` and `[profile.dev.package."*"] debug = false`; measure `target/` size and cold/incremental test build time before and after.
+- [x] Step 1.1: add `[profile.dev] debug = "line-tables-only"` and `[profile.dev.package."*"] debug = false`; measure `target/` size and cold/incremental test build time before and after.
 - [ ] Step 1.2: delete `src/repository/workspace/test_git2_compile.rs`, `tests/test_git2.rs`, `scratch/test_git2.rs`, the unused `fake.rs` `next_id`, and both `decode_hex` copies (use `hex::decode`).
 - [ ] Step 1.3: gate `workspace/fake.rs` behind `cfg(any(test, feature = "test-support"))`.
 - [ ] Step 1.4: make `clap_complete`/`clap_mangen` optional behind an `assets` feature (`required-features` on `generate_assets`); add a test that regenerated assets match `generated/`.
