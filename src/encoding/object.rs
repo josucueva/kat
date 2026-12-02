@@ -18,7 +18,7 @@ pub const SCHEMA_VERSION: u64 = 1;
 /// Canonical object kind.
 ///
 /// The numeric protocol identifiers (`1`..`5`) are assigned explicitly by the
-/// encoder (step 0.4); this enum only distinguishes kinds, so that a
+/// encoder; this enum only distinguishes kinds, so that a
 /// kind/payload mismatch is unrepresentable in ordinary Rust code.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum ObjectKind {

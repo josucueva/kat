@@ -17,13 +17,13 @@
 //! publish    (compare-and-swap on refs/accepted)
 //! ```
 //!
-//! Phase 0 established the separation of the three validation layers:
+//! The three validation layers stay separate:
 //! **encoding validity** (`encoding`), **repository integrity** (`open`),
 //! and **semantic validity** (`repository::validation` + preconditions here).
 //! This module is the orchestration boundary; it must not own ontology or
 //! invariant semantics (those live in `repository::validation`).
 //!
-//! Step 1.1 is the smallest first piece: **prepare only**. It resolves the
+//! This is the smallest first piece: **prepare only**. It resolves the
 //! accepted repository state and loads the base SemanticState and its
 //! OntologyVersion into a reusable [`ChangeContext`]. It performs **no**
 //! mutation, no persistence, and no publication.
@@ -367,7 +367,7 @@ pub struct PreparedElementCreation {
 
 /// Applies a single `CreateElement` to `context`, producing a candidate only.
 ///
-/// Step 1.2 is confined to **operation application**: it checks the
+/// This stage is confined to **operation application**: it checks the
 /// `ElementId`-uniqueness precondition, builds the new Active
 /// `KnowledgeElementVersion` (normalizing property-key order and rejecting
 /// duplicates), derives its content identity, and inserts it into a candidate
@@ -470,7 +470,7 @@ pub struct UpdateElementInput {
 /// nothing here is persisted and no accepted ref is published. `Sn+1` exists
 /// only because `Vn+1`'s ObjectId could be derived from its canonical bytes
 /// (hashing is not persistence). The prepared value carries the decoded
-/// previous version so step 2.3 can verify identity/type/lifecycle preservation
+/// previous version so the invariant stage can verify identity/type/lifecycle preservation
 /// and the single-state-delta invariant without reloading anything.
 #[derive(Debug)]
 pub struct PreparedElementUpdate {
@@ -496,7 +496,7 @@ pub struct PreparedElementUpdate {
 
 /// Applies a single `UpdateElement` to `context`, producing a candidate only.
 ///
-/// Step 2.1 is confined to **operation application**: preconditions, loading
+/// This stage is confined to **operation application**: preconditions, loading
 /// the current version `Vn`, merging the property patch, constructing `Vn+1`,
 /// deriving its content identity, and building the candidate SemanticState. It
 /// deliberately does **not** perform ontology conformance (2.2) or invariant
@@ -613,7 +613,7 @@ pub fn apply_update_element(
     })
 }
 
-/// Application-level input for a `DeprecateElement` operation (step 3.1).
+/// Application-level input for a `DeprecateElement` operation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeprecateElementInput {
     /// Stable identity of the element to deprecate.
@@ -733,7 +733,7 @@ pub fn apply_deprecate_element(
     })
 }
 
-/// Application-level input for a `SupersedeElement` operation (step 4.1).
+/// Application-level input for a `SupersedeElement` operation.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SupersedeElementInput {
     /// Stable identity of the existing element to supersede.
@@ -1137,7 +1137,7 @@ pub struct PreparedElementUnlinked {
     pub candidate_state: SemanticState,
 }
 
-/// Applies Step 6.1 of the Change Application Flow: unlinks an active relationship from base state.
+/// Unlinks an active relationship from base state.
 ///
 /// Preconditions enforced:
 /// 1. Relationship `R1` exists in base state `relationships`.
@@ -1570,7 +1570,7 @@ pub fn validate_account_artifact_invariants(
     Ok(ValidatedElementAccounted { prepared })
 }
 
-/// Applies the step 5.2 ontology-conformance stage to a prepared element link:
+/// Applies the ontology-conformance stage to a prepared element link:
 /// the newly constructed relationship type must exist in the base `OntologyVersion`,
 /// and the source and target element types must be allowed for that relationship type.
 pub fn validate_link_element_ontology(
@@ -1585,17 +1585,17 @@ pub fn validate_link_element_ontology(
     Ok(prepared)
 }
 
-/// Applies the step 2.2 ontology-conformance stage to a prepared element
+/// Applies the ontology-conformance stage to a prepared element
 /// update: the newly constructed `Vn+1.type_id` must exist in the base
 /// `OntologyVersion`.
 ///
 /// This **reuses** [`validate_element_type`] — there is no Update-specific
 /// ontology semantics. It validates `prepared.element.type_id` (the newly
-/// built `Vn+1`), not any independently supplied type. Because step 2.1
+/// built `Vn+1`), not any independently supplied type. Because the update stage
 /// preserves the type, this effectively proves the updated version remains
 /// conformant with the authoritative base ontology. The validator uses **only**
 /// `prepared.context.ontology` — the ontology loaded from the repository's
-/// `base_state.ontology_version` — never a global core. Step 2.2 enforces this
+/// `base_state.ontology_version` — never a global core. This stage enforces this
 /// single rule (`Vn+1.type_id ∈ base ontology.element_types`) and nothing else:
 /// no property-schema validation, no invariant validation (2.3), no
 /// persistence, no ChangeRevision, no CAS.
@@ -1606,7 +1606,7 @@ pub fn validate_update_element_ontology(
     Ok(prepared)
 }
 
-/// Applies the step 3.2 ontology-conformance stage to a prepared element
+/// Applies the ontology-conformance stage to a prepared element
 /// deprecation: the newly constructed `Vn+1.type_id` must exist in the base
 /// `OntologyVersion`.
 ///
@@ -1620,7 +1620,7 @@ pub fn validate_deprecate_element_ontology(
     Ok(prepared)
 }
 
-/// Applies the step 4.2 ontology-conformance stage to a prepared element
+/// Applies the ontology-conformance stage to a prepared element
 /// supersession.
 ///
 /// Validates:
@@ -1647,11 +1647,11 @@ pub fn validate_supersede_element_ontology(
     Ok(prepared)
 }
 
-/// A `PreparedElementUpdate` that has passed the Phase 2 semantic validation
+/// A `PreparedElementUpdate` that has passed semantic validation
 /// pipeline (ontology conformance 2.2 + invariant validation 2.3).
 ///
 /// The wrapped [`PreparedElementUpdate`] is not exposed for mutation and is
-/// consumed only by step 2.4 (`prepare_update_revision`), so a `ChangeRevision`
+/// consumed only by `prepare_update_revision`, so a `ChangeRevision`
 /// cannot be constructed from an unvalidated update through the normal API. The
 /// type system guarantees the pipeline is not bypassable.
 #[derive(Debug)]
@@ -1667,7 +1667,7 @@ impl ValidatedElementUpdate {
     }
 }
 
-/// Applies the step 2.3 invariant stage to a prepared element update.
+/// Applies the invariant stage to a prepared element update.
 ///
 /// Validates the **candidate SemanticState** invariants — the normative
 /// single-state-delta rule plus identity/type/lifecycle preservation, Vn+1
@@ -1676,7 +1676,7 @@ impl ValidatedElementUpdate {
 /// persistence (Vn+1/Sn+1 are not yet in the ObjectStore — that is 2.5 and
 /// repository open/integrity), and it never publishes. Pure: no side effects.
 ///
-/// Returns a [`ValidatedElementUpdate`] so that step 2.4 can only construct a
+/// Returns a [`ValidatedElementUpdate`] so that the revision builder can only construct a
 /// `ChangeRevision` from a validated candidate.
 pub fn validate_update_element_invariants(
     prepared: PreparedElementUpdate,
@@ -1685,7 +1685,7 @@ pub fn validate_update_element_invariants(
     Ok(ValidatedElementUpdate { prepared })
 }
 
-/// A `PreparedElementDeprecation` that has passed the Phase 3 semantic validation
+/// A `PreparedElementDeprecation` that has passed semantic validation
 /// pipeline (ontology conformance 3.2 + invariant validation 3.3).
 #[derive(Debug)]
 pub struct ValidatedElementDeprecation {
@@ -1699,7 +1699,7 @@ impl ValidatedElementDeprecation {
     }
 }
 
-/// Applies the step 3.3 invariant stage to a prepared element deprecation.
+/// Applies the invariant stage to a prepared element deprecation.
 ///
 /// Validates candidate-state invariants via
 /// [`validate_deprecate_element_invariants`].
@@ -1710,7 +1710,7 @@ pub fn validate_deprecate_element_invariants(
     Ok(ValidatedElementDeprecation { prepared })
 }
 
-/// A `PreparedElementSuperseded` that has passed the Phase 4 semantic validation
+/// A `PreparedElementSuperseded` that has passed semantic validation
 /// pipeline (ontology conformance 4.2 + invariant validation 4.3).
 #[derive(Debug)]
 pub struct ValidatedElementSuperseded {
@@ -1724,7 +1724,7 @@ impl ValidatedElementSuperseded {
     }
 }
 
-/// Applies the step 4.3 invariant stage to a prepared element supersession.
+/// Applies the invariant stage to a prepared element supersession.
 ///
 /// Validates candidate-state invariants via [`validate_supersede_candidate_invariants`].
 pub fn validate_supersede_element_invariants(
@@ -1734,7 +1734,7 @@ pub fn validate_supersede_element_invariants(
     Ok(ValidatedElementSuperseded { prepared })
 }
 
-/// A `PreparedElementLinked` that has passed the Phase 5 semantic validation
+/// A `PreparedElementLinked` that has passed semantic validation
 /// pipeline (ontology conformance 5.2 + invariant validation 5.3).
 #[derive(Debug)]
 pub struct ValidatedElementLinked {
@@ -1748,7 +1748,7 @@ impl ValidatedElementLinked {
     }
 }
 
-/// Applies the step 5.3 invariant stage to a prepared element link.
+/// Applies the invariant stage to a prepared element link.
 ///
 /// Validates candidate-state invariants via [`validate_link_candidate_invariants`].
 pub fn validate_link_element_invariants(
@@ -1758,7 +1758,7 @@ pub fn validate_link_element_invariants(
     Ok(ValidatedElementLinked { prepared })
 }
 
-/// A `PreparedElementUnlinked` that has passed Step 6.2 invariant validation.
+/// A `PreparedElementUnlinked` that has passed invariant validation.
 #[derive(Debug)]
 pub struct ValidatedElementUnlinked {
     prepared: PreparedElementUnlinked,
@@ -1771,7 +1771,7 @@ impl ValidatedElementUnlinked {
     }
 }
 
-/// Applies the Step 6.2 invariant validation stage to a prepared element unlink.
+/// Applies the invariant validation stage to a prepared element unlink.
 pub fn validate_unlink_element_invariants(
     prepared: PreparedElementUnlinked,
 ) -> Result<ValidatedElementUnlinked, ChangeError> {
@@ -1779,12 +1779,12 @@ pub fn validate_unlink_element_invariants(
     Ok(ValidatedElementUnlinked { prepared })
 }
 
-/// Applies the step 1.3 ontology-conformance stage to a prepared element
+/// Applies the ontology-conformance stage to a prepared element
 /// creation: the element's `type_id` must exist in the base `OntologyVersion`.
 ///
 /// The validator uses **only** `prepared.context.ontology` — the ontology
 /// loaded from the repository's `base_state.ontology_version` — never a global
-/// core ontology. Step 1.3 enforces this single rule and nothing else: no
+/// core ontology. This stage enforces this single rule and nothing else: no
 /// invariant validation (1.4), no persistence, no ChangeRevision, no CAS.
 pub fn validate_create_element_ontology(
     prepared: PreparedElementCreation,
@@ -1793,7 +1793,7 @@ pub fn validate_create_element_ontology(
     Ok(prepared)
 }
 
-/// Applies the step 1.4 invariant stage to a prepared element creation.
+/// Applies the invariant stage to a prepared element creation.
 ///
 /// Validates the **candidate SemanticState** invariants (structural canonical
 /// form, Active lifecycle, correct V1 identity + reference, preserved ontology
@@ -1812,7 +1812,7 @@ pub fn validate_create_element_invariants(
     Ok(ValidatedElementCreation { prepared })
 }
 
-/// A `CreateElement` candidate that has passed the Phase 1 semantic validation
+/// A `CreateElement` candidate that has passed semantic validation
 /// pipeline (ontology conformance 1.3 + invariant validation 1.4).
 ///
 /// The wrapped [`PreparedElementCreation`] is not exposed for mutation and is
@@ -1851,7 +1851,7 @@ pub struct PreparedChangeRevision {
 }
 
 /// Constructs the `ChangeRevision` for a validated `CreateElement`, deriving
-/// all content identities. Step 1.5 remains **purely preparatory**: it
+/// all content identities. This function remains **purely preparatory**: it
 /// computes `S1` and `C1` ObjectIds but persists and publishes nothing.
 ///
 /// `change_id` and `description` are supplied by the caller (application/CLI
@@ -1925,7 +1925,7 @@ pub struct PreparedUpdateChangeRevision {
 }
 
 /// Constructs the `ChangeRevision` for a validated `UpdateElement`, deriving
-/// all content identities. Step 2.4 remains **purely preparatory**: it
+/// all content identities. This function remains **purely preparatory**: it
 /// computes `Sn+1` and `Cn+1` ObjectIds but persists and publishes nothing.
 ///
 /// `change_id` and `description` are supplied by the caller (application/CLI
@@ -2000,7 +2000,7 @@ pub struct PreparedDeprecateChangeRevision {
 }
 
 /// Constructs the `ChangeRevision` for a validated `DeprecateElement`, deriving
-/// all content identities. Step 3.4 remains **purely preparatory**.
+/// all content identities. This function remains **purely preparatory**.
 pub fn prepare_deprecate_change_revision(
     validated: ValidatedElementDeprecation,
     change_id: ChangeId,
@@ -2060,7 +2060,7 @@ pub struct PreparedSupersedeChangeRevision {
 }
 
 /// Constructs the `ChangeRevision` for a validated `SupersedeElement`, deriving
-/// all content identities. Step 4.4 remains **purely preparatory**.
+/// all content identities. This function remains **purely preparatory**.
 pub fn prepare_supersede_change_revision(
     validated: ValidatedElementSuperseded,
     change_id: ChangeId,
@@ -2122,7 +2122,7 @@ pub struct PreparedLinkChangeRevision {
 }
 
 /// Constructs the `ChangeRevision` for a validated `LinkElement`, deriving
-/// all content identities. Step 5.4 remains **purely preparatory**: it
+/// all content identities. This function remains **purely preparatory**: it
 /// computes `Sn+1` and `Cn+1` ObjectIds but persists and publishes nothing.
 ///
 /// `change_id` and `description` are supplied by the caller (application/CLI
@@ -2190,7 +2190,7 @@ pub struct PreparedUnlinkChangeRevision {
 }
 
 /// Constructs the `ChangeRevision` for a validated `UnlinkElement`, deriving
-/// all content identities. Step 6.3 remains **purely preparatory**: it
+/// all content identities. This function remains **purely preparatory**: it
 /// computes `Sn+1` and `Cn+1` ObjectIds but persists and publishes nothing.
 pub fn prepare_unlink_change_revision(
     validated: ValidatedElementUnlinked,
@@ -2280,7 +2280,7 @@ pub fn prepare_account_change_revision(
 /// ObjectStore (V1, S1, C1), but which has **not** been published.
 ///
 /// The accepted ref is untouched — the new objects are unreferenced (an
-/// intentionally-valid, harmless state). Step 1.7 publication will require
+/// intentionally-valid, harmless state). Publication will require
 /// this type so a Change cannot be published before its objects are persisted.
 #[derive(Debug)]
 pub struct PersistedChange {
@@ -2298,7 +2298,7 @@ pub struct PersistedChange {
 /// Each `ObjectStore::put` returns the content-derived ObjectId (the store
 /// hashes the bytes itself), which is verified against the identity derived at
 /// preparation time. A mismatch is an integrity/programming failure and is
-/// rejected. Step 1.6 does **not** publish: `refs/accepted` is left exactly as
+/// rejected. This stage does **not** publish: `refs/accepted` is left exactly as
 /// it was. No rollback/GC — objects persisted before a failure remain as
 /// unreachable immutable objects (harmless; reclaimable by a future GC).
 fn persist_single_change_objects(
@@ -2608,7 +2608,7 @@ pub fn account_artifact(
 }
 
 /// A persisted update change that has been atomically published as the
-/// repository's accepted head (step 2.6).
+/// repository's accepted head.
 #[derive(Debug)]
 pub struct PublishedUpdateChange {
     /// The persisted update change that was just published.
@@ -2637,7 +2637,7 @@ pub fn publish_persisted_update_change(
 }
 
 /// A persisted deprecate change that has been atomically published as the
-/// repository's accepted head (step 3.6).
+/// repository's accepted head.
 #[derive(Debug)]
 pub struct PublishedDeprecateChange {
     /// The persisted deprecate change that was just published.
@@ -2666,7 +2666,7 @@ pub fn publish_persisted_deprecate_change(
 }
 
 /// A persisted supersede change that has been atomically published as the
-/// repository's accepted head (step 4.6).
+/// repository's accepted head.
 #[derive(Debug)]
 pub struct PublishedSupersedeChange {
     /// The persisted supersede change that was just published.
@@ -2695,7 +2695,7 @@ pub fn publish_persisted_supersede_change(
 }
 
 /// A persisted link change that has been atomically published as the
-/// repository's accepted head (step 5.6).
+/// repository's accepted head.
 #[derive(Debug)]
 pub struct PublishedLinkChange {
     /// The persisted link change that was just published.
@@ -2724,7 +2724,7 @@ pub fn publish_persisted_link_change(
 }
 
 /// A persisted unlink change that has been atomically published as the
-/// repository's accepted head (step 6.5).
+/// repository's accepted head.
 #[derive(Debug)]
 pub struct PublishedUnlinkChange {
     /// The persisted unlink change that was just published.
@@ -2779,7 +2779,7 @@ pub struct CommitOutcome {
 /// A published change revision.
 ///
 /// Publication only moves `refs/accepted`; the immutable objects were already
-/// materialized by persistence (step 1.6). `accepted` is the new head
+/// materialized by persistence. `accepted` is the new head
 /// `{ state: S1, change: Some(C1) }`, with `C1.result_state == S1`.
 #[derive(Debug)]
 pub struct PublishedChange {
@@ -3775,7 +3775,7 @@ mod tests {
 
     #[test]
     fn create_accepts_unknown_type_at_step_1_2() {
-        // No ontology conformance yet (that is step 1.3); a bogus type reaches
+        // No ontology conformance here; a bogus type reaches
         // the candidate successfully at 1.2, proving the layers are independent.
         let context = context_with_base(vec![]);
         let prepared =

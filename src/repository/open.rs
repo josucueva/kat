@@ -1,4 +1,4 @@
-//! Repository opening + integrity validation (`kat` reopen, step 0.10).
+//! Repository opening + integrity validation (`kat` reopen).
 //!
 //! [`open_repository`] proves that a repository written by `kat init` (or any
 //! conforming implementation) is a valid, self-consistent KAT repository. It

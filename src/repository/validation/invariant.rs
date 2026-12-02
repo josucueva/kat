@@ -1,7 +1,7 @@
 //! Semantic repository invariants for a candidate semantic change
 //! (see `docs/invariants.md`).
 //!
-//! Step 1.4 validates the **candidate SemanticState** of a prepared
+//! This module validates the **candidate SemanticState** of a prepared
 //! `CreateElement`, not repository persistence. At this stage V1/S1 are not in
 //! the ObjectStore and the accepted ref is unchanged — persistence existence
 //! checks belong to the persist step (1.6) and to repository open/integrity,
@@ -78,8 +78,8 @@ pub enum InvariantError {
         actual: ObjectId,
     },
     /// The prepared update's new version is identical to the previous version
-    /// (defensive invariant breach — the operation-level no-op is rejected at
-    /// step 2.1 as `NoEffectiveChange`).
+    /// (defensive invariant breach — the operation-level no-op is rejected earlier
+    /// as `NoEffectiveChange`).
     UpdateVersionUnchanged,
     /// The candidate state does not map the updated element to its new version.
     UpdateCandidateReferenceMismatch,
@@ -222,7 +222,7 @@ pub fn validate_create_element_invariants(
 
 /// Validates the candidate-state invariants of a prepared `UpdateElement`.
 ///
-/// The central rule (normative, from the Phase 2 design):
+/// The central rule (normative):
 ///
 /// > For `UpdateElement(E, Vn, Vn+1)`, the candidate Semantic State MUST differ
 /// > from the base Semantic State **only** in the version mapping for `E`, which
@@ -236,7 +236,7 @@ pub fn validate_create_element_invariants(
 /// 4. `element.type_id == previous_element.type_id` (no implicit Retype);
 /// 5. both lifecycles are `Active`;
 /// 6. `element_version_id == canonical_object_id(element)`;
-/// 7. `element_version_id != previous_version_id` (defensive — step 2.1 rejects
+/// 7. `element_version_id != previous_version_id` (defensive — the update stage rejects
 ///    the no-op at the operation level as `NoEffectiveChange`);
 /// 8. candidate maps `E -> element_version_id`;
 /// 9. removing E's entry from the candidate and from the base yields identical

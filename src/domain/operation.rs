@@ -7,7 +7,7 @@ use crate::domain::identity::{ElementId, ObjectId, RelationshipId};
 /// A semantic mutation operation contained in a ChangeRevision.
 ///
 /// The canonical numeric operation identifiers (`1`..`8`) are assigned
-/// explicitly by the encoder (step 0.4); this enum does not hard-code them.
+/// explicitly by the encoder; this enum does not hard-code them.
 /// Operation order inside a Change is semantically meaningful and is preserved
 /// by `Vec<Operation>` in `ChangeRevision`.
 #[derive(

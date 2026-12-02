@@ -1,6 +1,6 @@
 //! Canonical binary encoding: deterministic CBOR, SHA-256 object identity,
 //! the canonical object envelope, canonical structural validation, and the
-//! strict canonical decoder (step 0.10).
+//! strict canonical decoder.
 
 pub mod cbor;
 pub mod decode;

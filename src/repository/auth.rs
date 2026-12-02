@@ -297,7 +297,7 @@ pub enum AuthorizationError {
 }
 
 impl AuthorizationError {
-    /// HTTP status defined by the Phase 12.5 contract.
+    /// HTTP status defined by the service contract.
     pub const fn status_code(self) -> u16 {
         match self {
             Self::Unauthenticated => 401,

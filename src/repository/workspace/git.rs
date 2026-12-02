@@ -172,7 +172,6 @@ impl GitWorkspaceBackend {
         })?;
 
         // 4. Snapshot / Verify Working Tree Equivalence
-        // TODO: In Phase 3.4 we will create the initial WorkspaceSnapshot here.
 
         fs::create_dir_all(backup_git_dir.parent().unwrap()).map_err(|e| {
             WorkspaceBackendError::Io(std::io::Error::other(format!(

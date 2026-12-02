@@ -1889,7 +1889,7 @@ pub fn repository_status(repository: &Repository) -> Result<RepositoryStatus, Qu
 }
 
 // ---------------------------------------------------------------------------
-// Ontology Discovery Query DTOs & Functions (Phase 17, Step 17.1)
+// Ontology Discovery Query DTOs & Functions
 // ---------------------------------------------------------------------------
 
 /// Summary view of the active ontology.
@@ -2165,7 +2165,7 @@ pub fn show_ontology_type(
 }
 
 // ---------------------------------------------------------------------------
-// Draft Session Inspection (Phase 20)
+// Draft Session Inspection
 // ---------------------------------------------------------------------------
 
 /// Detailed overview of an operation staged into an open draft change session.

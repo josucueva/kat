@@ -22,7 +22,7 @@ const MAX_REQUESTS_PER_SECOND: usize = 100;
 /// Authenticated Git smart HTTP gateway for one fixed controlled backend.
 ///
 /// The caller owns the listener. Keep the backend private and expose this
-/// gateway only behind the trusted TLS proxy described by the Phase 12.5
+/// gateway only behind the trusted TLS proxy described by the
 /// service contract.
 pub struct GitHttpGateway {
     backend_path: PathBuf,

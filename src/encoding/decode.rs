@@ -1,4 +1,4 @@
-//! Canonical object decoder (step 0.10).
+//! Canonical object decoder.
 //!
 //! The decoder is deliberately **as strict as the encoder** (the mirror of
 //! `encoding::cbor::canonical_bytes`). It never repairs or normalizes input:

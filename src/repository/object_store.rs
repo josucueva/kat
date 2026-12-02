@@ -15,7 +15,7 @@
 //! * `exists` is purely physical: it checks whether `objects/<id>` exists
 //!   without reading or hashing.
 //!
-//! Layout (v0.1): flat `objects/<64 lowercase hex>`, no fan-out, packing,
+//! Layout: flat `objects/<64 lowercase hex>`, no fan-out, packing,
 //! or garbage collection.
 
 use std::fs;

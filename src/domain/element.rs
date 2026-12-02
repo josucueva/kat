@@ -12,7 +12,7 @@ pub const PROPERTY_MATERIALIZATION_ID: &str = "kat.core/materialization-id";
 /// Lifecycle of a knowledge element version.
 ///
 /// The canonical numeric values (`0` active, `1` deprecated, `2` superseded)
-/// are assigned explicitly by the encoder (step 0.4); this enum does not
+/// are assigned explicitly by the encoder; this enum does not
 /// hard-code them.
 #[derive(
     Clone, Copy, Debug, Eq, PartialEq, Hash, Ord, PartialOrd, serde::Serialize, serde::Deserialize,

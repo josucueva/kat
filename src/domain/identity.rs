@@ -8,13 +8,13 @@
 //!   Change, Ontology).
 //! * **Immutable object identity** — [`ObjectId`], a SHA-256 digest over the
 //!   deterministic CBOR encoding of an immutable canonical object. The digest
-//!   is computed in `encoding::hash` (step 0.6); this type only holds the
+//!   is computed in `encoding::hash`; this type only holds the
 //!   32 digest bytes.
 //!
 //! Canonical rules (from `spec/canonical-format.cddl`): UUIDs use CBOR tag 37
 //! containing exactly 16 bytes; textual Object IDs are 64 lowercase
 //! hexadecimal characters. CBOR encoding of these values is a canonical-format
-//! concern (step 0.4) and is intentionally not implemented here.
+//! concern and is intentionally not implemented here.
 
 use std::fmt;
 use std::str::FromStr;
@@ -238,7 +238,7 @@ impl MaterializationId {
 
 /// Opaque deterministic identity of tracked physical content (the KAT workspace).
 ///
-/// Phase 2 will implement the actual derivation of this identity. It will NOT
+/// The actual derivation of this identity is not implemented yet. It will NOT
 /// be a Git commit hash, but rather a deterministic KAT digest of the workspace.
 /// The backend metadata will map this digest to physical commit hashes.
 #[derive(

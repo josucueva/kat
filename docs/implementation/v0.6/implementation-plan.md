@@ -17,6 +17,7 @@ Working rules are unchanged (`rules.md`): one step at a time, full gate before e
 | Phase 1.2 | `aad37f7` | deleted test_git2_compile.rs (orphan), tests/test_git2.rs (removed test: 714→713), scratch/ (empty, gone), fake.rs next_id, both decode_hex copies (they were used by in-file tests, so call sites now use hex::decode). No other allow(dead_code) in src/. |
 | Phase 1.3 | `5c757fc` | fake.rs gated by cfg(any(test, feature = "test-support")); [features] test-support + self dev-dependency kat = { path = ".", features = ["test-support"] } (no required-features needed). Verified: release libkat.rlib and bin have 0 FakeWorkspace symbols; 713 tests still pass. |
 | Phase 1.4 | `f65b47d` | assets feature (optional clap_complete/clap_mangen; generate_assets required-features = ["assets"]); only generate_assets used them, so fully optional. Self dev-dep also enables assets so tests/cli.rs docs_man_pages test (CARGO_BIN_EXE_generate_assets) still runs: cargo test keeps compiling them, plain/release builds do not. Command is now cargo run --features assets --bin generate_assets (install.sh/ps1, README, install.md, release.yml); release.yml gained git diff --exit-code generated/; rules.md gate lists it. Ran once: assets fresh. |
+| Phase 1.5 | `pending` | stripped plan-step/phase labels from src doc comments and removed the stale workspace/git.rs TODO: 65 matches of step/phase labels (66 incl. TODO) → 0. Test names, spec/docs and constants untouched. Comments only; 713 tests pass. |
 
 ## Pending decisions
 Steps marked with a decision ID wait for the user's choice.
@@ -44,7 +45,7 @@ Decided 2026-12-01: **D1 (b)** cheap open, full sweep in `kat validate`; **D2 (a
 - [x] Step 1.2: delete `src/repository/workspace/test_git2_compile.rs`, `tests/test_git2.rs`, `scratch/test_git2.rs`, the unused `fake.rs` `next_id`, and both `decode_hex` copies (use `hex::decode`).
 - [x] Step 1.3: gate `workspace/fake.rs` behind `cfg(any(test, feature = "test-support"))`.
 - [x] Step 1.4: make `clap_complete`/`clap_mangen` optional behind an `assets` feature (`required-features` on `generate_assets`); add a test that regenerated assets match `generated/`.
-- [ ] Step 1.5: strip plan-step labels ("step 2.2", "Phase 3") and stale TODOs from doc comments.
+- [x] Step 1.5: strip plan-step labels ("step 2.2", "Phase 3") and stale TODOs from doc comments.
 
 ## Phase 2: Load once, decode once (performance)
 - [ ] Step 2.1: one `load_typed` (delete the copies in `open.rs`, `change.rs`, `validation/repository.rs`) and `KnowledgeElementVersion::title()` / property accessors replacing ~7 inline copies.

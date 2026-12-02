@@ -10,7 +10,7 @@
 //! repository/change.rs                change application + orchestration
 //! ```
 //!
-//! Phase 1 fills the first slice: `ontology` (element type exists in the base
+//! This module holds: `ontology` (element type exists in the base
 //! OntologyVersion) and `invariant` (the minimal group CreateElement and
 //! candidate-state correctness require). Precondition checks (operation
 //! application conditions) live with the Change Engine in `change.rs`.

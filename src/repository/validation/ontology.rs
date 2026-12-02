@@ -6,7 +6,7 @@
 //! it never falls back to a global/hardcoded core ontology. The repository
 //! state determines the active ontology version.
 //!
-//! Phase 1 (step 1.3) enforces the single minimal rule:
+//! This module enforces the single minimal rule:
 //!
 //! ```text
 //! element.type_id must exist in ontology.element_types
